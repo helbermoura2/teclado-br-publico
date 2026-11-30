@@ -63,15 +63,23 @@ if anchor:
             TextEditKey(TextEditAction.DOC_START, width = 1.47f),
             TextEditKey(TextEditAction.DOC_END, width = 1.46f),
         ),""" + s[anchor.end():], encoding="utf-8")
-# Normal clipboard history is independent of Android's primary clip. Keep a day
-# rather than sixty minutes from copy so the normal Android wipe doesn't consume
-# the retention window. Never retain flagged or recognizably sensitive text.
+# Keep normal clipboard history independent of Android's primary clip. The
+# pinned upstream already gives ordinary clips a 24-hour lifetime. Preserve its
+# sensitive-item lifecycle: flagged/detected secrets remain masked and short-lived,
+# while the NEVER_SAVE preference keeps unpinned sensitive clips out of disk.
+# Rejecting them in add() would break paste, wipe, pin and expiry semantics.
 p = root / f"{clip}/ClipboardStore.kt"
 s = p.read_text(encoding="utf-8")
-if s.count("        val whole = text.trim()") != 1:
-    raise RuntimeError("Unexpected clipboard input")
-s = s.replace("        val whole = text.trim()", "        if (sensitive || ClipSensitivity.looksSensitive(text)) return null\n        val whole = text.trim()", 1)
-p.write_text(s, encoding="utf-8")
+required_clipboard_contract = (
+    "sensitive = existing.sensitive || sensitive",
+    "sensitive = sensitive,",
+    "const val DEFAULT_EXPIRY_MILLIS = 24L * 60 * 60 * 1000",
+    "const val DEFAULT_SENSITIVE_EXPIRY_MILLIS = 5L * 60 * 1000",
+    "val clipEditable: Boolean get() = kind.isTextual && !sensitive",
+)
+for contract in required_clipboard_contract:
+    if contract not in s:
+        raise RuntimeError(f"Upstream clipboard safety contract changed: {contract}")
 settings = root / f"core/settings/src/main/java/{base}/core/settings/SettingsRepository.kt"
 s = settings.read_text(encoding="utf-8")
 # The pinned upstream already defaults to NEVER_SAVE and 24 hours.
