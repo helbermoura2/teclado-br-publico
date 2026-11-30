@@ -75,7 +75,7 @@ required_clipboard_contract = (
     "sensitive = sensitive,",
     "const val DEFAULT_EXPIRY_MILLIS = 24L * 60 * 60 * 1000",
     "const val DEFAULT_SENSITIVE_EXPIRY_MILLIS = 5L * 60 * 1000",
-    "val clipEditable: Boolean get() = kind.isTextual && !sensitive",
+    "val ClipItem.clipEditable: Boolean get() = kind.isTextual && !sensitive",
 )
 for contract in required_clipboard_contract:
     if contract not in s:
