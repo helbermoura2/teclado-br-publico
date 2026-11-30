@@ -33,10 +33,10 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/wm"
           ./gradlew assembleIntlDebug -Pwmkb.skipBenchmarks=true --stacktrace
-      - name: Test isolated update channel
+      - name: Test update channel, AI proofreading, clipboard safety and editing actions
         run: |
           cd "$RUNNER_TEMP/wm"
-          ./gradlew :app:testIntlDebugUnitTest -Pwmkb.skipBenchmarks=true --tests '*HbxNextUpdateChannelTest' --tests '*HbxProofreadingTest' --stacktrace
+          ./gradlew :app:testIntlDebugUnitTest -Pwmkb.skipBenchmarks=true --tests '*HbxNextUpdateChannelTest' --tests '*HbxProofreadingTest' --tests '*HbxNextClipboardTest' --tests '*HbxNextEditingTest' --tests '*ClipboardStoreTest' --tests '*ClipSensitivityTest' --stacktrace
       - name: Inspect generated manifest before making pilot available
         run: |
           set -euo pipefail

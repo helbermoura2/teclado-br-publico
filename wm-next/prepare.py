@@ -175,7 +175,13 @@ dest = root / f"{ime}/HbxWritingMenu.kt"
 dest.write_text((Path(__file__).parent / "HbxWritingMenu.kt").read_text(encoding="utf-8"), encoding="utf-8")
 test = root / f"app/src/test/java/{base}/core/tools/HbxProofreadingTest.kt"
 test.write_text((Path(__file__).parent / test.name).read_text(encoding="utf-8"), encoding="utf-8")
-print("HBX Next prepared; isolated package; source and upstream license retained.")
+clipboard_test = root / f"app/src/test/java/{base}/core/clipboard/HbxNextClipboardTest.kt"
+clipboard_test.parent.mkdir(parents=True, exist_ok=True)
+clipboard_test.write_text((Path(__file__).parent / clipboard_test.name).read_text(encoding="utf-8"), encoding="utf-8")
+editing_test = root / f"app/src/test/java/{base}/core/layout/HbxNextEditingTest.kt"
+editing_test.parent.mkdir(parents=True, exist_ok=True)
+editing_test.write_text((Path(__file__).parent / editing_test.name).read_text(encoding="utf-8"), encoding="utf-8")
+print("HBX Next prepared; isolated package; source, tests and upstream license retained.")
 
 # Isolate the native updater from upstream and official beta20; retain native signature checks.
 patch("app/src/main/java/com/wasimaster/wmkeyboard/app/updates/GithubRelease.kt", "const val REPO = \"wasi-master/WMKeyboard\"", "const val REPO = \"helbermoura2/teclado-br-publico\"")
