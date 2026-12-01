@@ -56,8 +56,15 @@ jobs:
           "$tools_dir/aapt" dump badging "${apks[0]}" > badging.txt
           grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='$((BASE_CODE*10))' versionName='$VERSION-hbx-next'" badging.txt
           "$tools_dir/aapt" dump xmltree "${apks[0]}" AndroidManifest.xml > manifest.txt
-          if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|SYSTEM_ALERT_WINDOW' manifest.txt; then exit 1; fi
-          cp "${apks[0]}" "$RUNNER_TEMP/hbx-approved-debug.apk"
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW' manifest.txt; then
+            echo "::error::Unexpected accessibility service or overlay permission in merged manifest."
+            exit 1
+          fi
+          # The only allowed notification listener is the upstream OTP listener;
+          # it is consent-gated and disabled by default in the app.
+          grep -Fq 'com.wasimaster.wmkeyboard.core.media.MediaNotificationListener' manifest.txt
+          test "$(grep -c 'BIND_NOTIFICATION_LISTENER_SERVICE' manifest.txt)" -eq 1
+          cp "${apks[0]}" "$RUNNER_TEMP/hbx-approved-fast.apk"
       - name: Sign with permanent experimental identity and verify
         env:
           HBX_NEXT_SIGNING: ${{ secrets.HBX_NEXT_SIGNING }}
@@ -75,7 +82,7 @@ jobs:
           printf '%s' "${HBX_NEXT_SIGNING#*:}" | base64 --decode > "$ks"
           unset HBX_NEXT_SIGNING
           tools_dir="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools_dir/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias hbx-next --ks-pass env:HBX_NEXT_PASSWORD --key-pass env:HBX_NEXT_PASSWORD --out "$ASSET" "$RUNNER_TEMP/hbx-approved-debug.apk"
+          "$tools_dir/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias hbx-next --ks-pass env:HBX_NEXT_PASSWORD --key-pass env:HBX_NEXT_PASSWORD --out "$ASSET" "$RUNNER_TEMP/hbx-approved-fast.apk"
           unset HBX_NEXT_PASSWORD
           "$tools_dir/apksigner" verify --verbose --print-certs "$ASSET" > signer.txt
           actual="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F]{64}).*/\1/p' signer.txt | tr '[:upper:]' '[:lower:]' | sort -u)"
@@ -83,7 +90,14 @@ jobs:
           "$tools_dir/aapt" dump badging "$ASSET" > badging.txt
           grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='$((BASE_CODE*10))' versionName='$VERSION-hbx-next'" badging.txt
           "$tools_dir/aapt" dump xmltree "$ASSET" AndroidManifest.xml > manifest.txt
-          if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|SYSTEM_ALERT_WINDOW' manifest.txt; then exit 1; fi
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW' manifest.txt; then
+            echo "::error::Unexpected accessibility service or overlay permission in merged manifest."
+            exit 1
+          fi
+          # The only allowed notification listener is the upstream OTP listener;
+          # it is consent-gated and disabled by default in the app.
+          grep -Fq 'com.wasimaster.wmkeyboard.core.media.MediaNotificationListener' manifest.txt
+          test "$(grep -c 'BIND_NOTIFICATION_LISTENER_SERVICE' manifest.txt)" -eq 1
           sha256sum "$ASSET" > SHA256SUMS.txt
       - name: Publish verified permanent experimental APK only
         shell: bash
