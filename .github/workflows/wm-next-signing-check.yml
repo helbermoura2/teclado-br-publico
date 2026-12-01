@@ -1,0 +1,93 @@
+name: HBX Next signed compatibility check
+on:
+  push:
+    branches: [feat/wm-hbx-next]
+    paths: ['.github/hbx-next-signing-check-request.json']
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: wm-next-signing-check
+  cancel-in-progress: false
+jobs:
+  sign-and-verify:
+    if: github.ref == 'refs/heads/feat/wm-hbx-next' && github.repository == 'helbermoura2/teclado-br-publico'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      HBX_NEXT_CERT_SHA256: '8bf0467437ebef3c031c790ff291f1eafd7e16c007cba7a7d502b27ce1776d38'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate the approved pilot run and request
+        shell: bash
+        run: |
+          set -euo pipefail
+          request=.github/hbx-next-signing-check-request.json
+          jq -e '.runId|type=="number" and .>0 and floor==.' "$request"
+          jq -e '.approvedSha|test("^[0-9a-f]{40}$")' "$request"
+          jq -e '.version|test("^[0-9]+\\.[0-9]+\\.[0-9]+$")' "$request"
+          jq -e '.baseVersionCode|type=="number" and .>=48 and .<210000000 and floor==.' "$request"
+          run="$(jq -r .runId "$request")"
+          sha="$(jq -r .approvedSha "$request")"
+          version="$(jq -r .version "$request")"
+          code="$(jq -r .baseVersionCode "$request")"
+          asset="wmkeyboard-$version-hbx-next-vc$code-full-intl-universal.apk"
+          gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$sha" '.conclusion == "success" and .head_sha == $sha and .head_branch == "feat/wm-hbx-next" and .name == "HBX Next WM Keyboard pilot"'
+          gh api "repos/$GH_REPO/compare/$sha...$GITHUB_SHA" | jq -e '(.status == "ahead" or .status == "identical") and .behind_by == 0 and ([.files[].filename] | all(. == ".github/workflows/wm-next-signing-check.yml" or . == ".github/hbx-next-signing-check-request.json"))'
+          printf 'RUN_ID=%s\nAPPROVED_SHA=%s\nVERSION=%s\nBASE_CODE=%s\nASSET=%s\n' "$run" "$sha" "$version" "$code" "$asset" >> "$GITHUB_ENV"
+      - name: Recover and inspect the successful pilot APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh run download "$RUN_ID" --repo "$GH_REPO" --name hbx-next-experimental --dir pilot
+          mapfile -t apks < <(find pilot -type f -name '*.apk')
+          test "${#apks[@]}" -eq 1
+          tools_dir="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools_dir/apksigner" verify "${apks[0]}"
+          "$tools_dir/aapt" dump badging "${apks[0]}" > badging.txt
+          grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='$((BASE_CODE*10))' versionName='$VERSION-hbx-next'" badging.txt
+          "$tools_dir/aapt" dump xmltree "${apks[0]}" AndroidManifest.xml > manifest.txt
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|SYSTEM_ALERT_WINDOW' manifest.txt; then
+            echo "::error::Unexpected accessibility, notification-listener or overlay capability in merged manifest."
+            exit 1
+          fi
+          cp "${apks[0]}" "$RUNNER_TEMP/hbx-next-pilot.apk"
+          echo "PILOT_APK=$RUNNER_TEMP/hbx-next-pilot.apk" >> "$GITHUB_ENV"
+      - name: Sign with the existing experimental identity and verify compatibility
+        env:
+          HBX_NEXT_SIGNING: ${{ secrets.HBX_NEXT_SIGNING }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ ! "$HBX_NEXT_SIGNING" =~ ^[a-f0-9]{64}:[A-Za-z0-9+/=]+$ ]]; then
+            echo "::error::The dedicated HBX_NEXT_SIGNING repository secret is missing or malformed."
+            exit 1
+          fi
+          ks="$RUNNER_TEMP/hbx-next-permanent.p12"
+          trap 'rm -f "$ks" "$PILOT_APK"' EXIT
+          export HBX_NEXT_PASSWORD="${HBX_NEXT_SIGNING%%:*}"
+          printf '%s' "${HBX_NEXT_SIGNING#*:}" | base64 --decode > "$ks"
+          unset HBX_NEXT_SIGNING
+          tools_dir="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools_dir/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias hbx-next --ks-pass env:HBX_NEXT_PASSWORD --key-pass env:HBX_NEXT_PASSWORD --out "$ASSET" "$PILOT_APK"
+          unset HBX_NEXT_PASSWORD
+          "$tools_dir/apksigner" verify --verbose --print-certs "$ASSET" > signer.txt
+          actual="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F]{64}).*/\\1/p' signer.txt | tr '[:upper:]' '[:lower:]' | sort -u)"
+          test "$actual" = "$HBX_NEXT_CERT_SHA256"
+          "$tools_dir/aapt" dump badging "$ASSET" > signed-badging.txt
+          grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='$((BASE_CODE*10))' versionName='$VERSION-hbx-next'" signed-badging.txt
+          "$tools_dir/aapt" dump xmltree "$ASSET" AndroidManifest.xml > signed-manifest.txt
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|SYSTEM_ALERT_WINDOW' signed-manifest.txt; then exit 1; fi
+          sha256sum "$ASSET" > SHA256SUMS.txt
+      - name: Upload verified signed APK without publishing a release
+        uses: actions/upload-artifact@v4
+        with:
+          name: hbx-next-signed-0.1.6
+          path: |
+            wmkeyboard-0.1.6-hbx-next-vc52-full-intl-universal.apk
+            SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
