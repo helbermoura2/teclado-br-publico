@@ -62,7 +62,7 @@ jobs:
             exit 1
           fi
           mkdir -p pilot-artifacts
-          cp "$RUNNER_TEMP/wm"/app/build/outputs/apk/intl/debug/*.apk pilot-artifacts/
+          cp "$APK" pilot-artifacts/
           cp "$RUNNER_TEMP/pilot-manifest.txt" pilot-artifacts/
           cp "$RUNNER_TEMP/wm/LICENSE" pilot-artifacts/UPSTREAM-LICENSE
       - uses: actions/upload-artifact@v4
