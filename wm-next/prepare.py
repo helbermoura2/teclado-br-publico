@@ -110,6 +110,68 @@ if 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' not in otp_manifest:
 otp_listener = root / "core/content/src/main/java/com/wasimaster/wmkeyboard/core/media/MediaNotificationListener.kt"
 if "if (!NotificationOtpCapture.isEnabled(this)) return" not in otp_listener.read_text(encoding="utf-8"):
     raise RuntimeError("OTP notification listener is no longer gated by the user's capture setting")
+# Opting out must erase every recently seen OTP from memory, not only the
+# currently displayed chip. Normal use/dismissal still keeps its short-lived
+# match marker so a copied code remains excluded from clipboard history.
+otp_source = f"core/content/src/main/java/{base}/core/otp/NotificationOtp.kt"
+patch(otp_source, """    /** The code was used, dismissed, or expired — drop it everywhere at once. */
+    fun clear() {
+        _latest.value?.let { otp ->
+            val key = keyOf(otp)
+            synchronized(firstSeen) {
+                firstSeen.getOrPut(key) { otp.postedAt }
+                retired.add(key)
+            }
+        }
+        _latest.value = null
+    }
+}""", """    /** The code was used, dismissed, or expired — drop it everywhere at once. */
+    fun clear() {
+        _latest.value?.let { otp ->
+            val key = keyOf(otp)
+            synchronized(firstSeen) {
+                firstSeen.getOrPut(key) { otp.postedAt }
+                retired.add(key)
+            }
+        }
+        _latest.value = null
+    }
+
+    /** Forget every in-memory code when the user opts out of notification capture. */
+    fun forgetAll() {
+        _latest.value = null
+        synchronized(firstSeen) {
+            firstSeen.clear()
+            retired.clear()
+        }
+    }
+}""")
+patch(otp_source, "if (!value) NotificationOtpBus.clear()", "if (!value) NotificationOtpBus.forgetAll()")
+val otp_test = f"core/content/src/test/java/{base}/core/otp/NotificationOtpSeenTest.kt"
+patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
+        val at = 4_000_000L
+        arrived("KX4Q9Z", at)
+        NotificationOtpBus.clear()
+        assertTrue(NotificationOtpBus.seenWithin("kx4q9z", at + 5_000L))
+    }
+}""", """    @Test fun aUsedCodeStillCounts() {
+        val at = 4_000_000L
+        arrived("KX4Q9Z", at)
+        NotificationOtpBus.clear()
+        assertTrue(NotificationOtpBus.seenWithin("kx4q9z", at + 5_000L))
+    }
+
+    @Test fun optingOutForgetsAllRecentlySeenCodes() {
+        NotificationOtpBus.forgetAll()
+        val at = 5_000_000L
+        arrived("ABC123", at)
+        arrived("ZX9Y8W", at + 1L)
+        NotificationOtpBus.forgetAll()
+        assertFalse(NotificationOtpBus.seenWithin("ABC123", at + 5_000L))
+        assertFalse(NotificationOtpBus.seenWithin("ZX9Y8W", at + 5_000L))
+        assertFalse(NotificationOtpBus.latest.value != null)
+    }
+}""")
 # Upstream NPU settings still import two icons from the removed extended
 # Material Icons library. Use the existing local Material Symbols instead.
 npu = f"app/src/main/java/{base}/app/NpuBuildSettings.kt"
