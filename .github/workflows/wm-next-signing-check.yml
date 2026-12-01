@@ -75,7 +75,7 @@ jobs:
           "$tools_dir/apksigner" sign --ks "$ks" --ks-type PKCS12 --ks-key-alias hbx-next --ks-pass env:HBX_NEXT_PASSWORD --key-pass env:HBX_NEXT_PASSWORD --out "$ASSET" "$PILOT_APK"
           unset HBX_NEXT_PASSWORD
           "$tools_dir/apksigner" verify --verbose --print-certs "$ASSET" > signer.txt
-          actual="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F]{64}).*/\\1/p' signer.txt | tr '[:upper:]' '[:lower:]' | sort -u)"
+          actual="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9a-fA-F]{64}).*/\1/p' signer.txt | tr '[:upper:]' '[:lower:]' | sort -u)"
           test "$actual" = "$HBX_NEXT_CERT_SHA256"
           "$tools_dir/aapt" dump badging "$ASSET" > signed-badging.txt
           grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='$((BASE_CODE*10))' versionName='$VERSION-hbx-next'" signed-badging.txt
