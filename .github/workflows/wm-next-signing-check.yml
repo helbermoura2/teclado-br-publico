@@ -88,15 +88,15 @@ jobs:
           grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='$((BASE_CODE*10))' versionName='$VERSION-hbx-next'" signed-badging.txt
           "$tools_dir/aapt" dump xmltree "$ASSET" AndroidManifest.xml > signed-manifest.txt
           if grep -E 'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW' signed-manifest.txt; then exit 1; fi
-grep -Fq 'com.wasimaster.wmkeyboard.core.media.MediaNotificationListener' signed-manifest.txt
-test "$(grep -c 'BIND_NOTIFICATION_LISTENER_SERVICE' signed-manifest.txt)" -eq 1
+          grep -Fq 'com.wasimaster.wmkeyboard.core.media.MediaNotificationListener' signed-manifest.txt
+          test "$(grep -c 'BIND_NOTIFICATION_LISTENER_SERVICE' signed-manifest.txt)" -eq 1
           sha256sum "$ASSET" > SHA256SUMS.txt
       - name: Upload verified signed APK without publishing a release
         uses: actions/upload-artifact@v4
         with:
-          name: hbx-next-signed-0.1.6
+          name: hbx-next-signed-${{ env.VERSION }}
           path: |
-            wmkeyboard-0.1.6-hbx-next-vc52-full-intl-universal.apk
+            ${{ env.ASSET }}
             SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
