@@ -48,9 +48,14 @@ jobs:
           APK=$(find "$RUNNER_TEMP/wm/app/build/outputs/apk/intl/fast" -name '*.apk' | head -1)
           test -n "$APK"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          VERSION_NAME=$(sed -n 's/^wmkb.versionName=//p' "$RUNNER_TEMP/wm/gradle.properties")
+          BASE_VERSION_CODE=$(sed -n 's/^wmkb.versionCode=//p' "$RUNNER_TEMP/wm/gradle.properties")
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+-hbx-next$ ]]
+          [[ "$BASE_VERSION_CODE" =~ ^[0-9]+$ ]]
+          EXPECTED_VERSION_CODE=$((BASE_VERSION_CODE * 10))
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/pilot-badging.txt"
           head -10 "$RUNNER_TEMP/pilot-badging.txt"
-          grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='530' versionName='0.1.7-hbx-next'" "$RUNNER_TEMP/pilot-badging.txt"
+          grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='$EXPECTED_VERSION_CODE' versionName='$VERSION_NAME'" "$RUNNER_TEMP/pilot-badging.txt"
           if grep -q 'application-debuggable' "$RUNNER_TEMP/pilot-badging.txt"; then
             echo 'A debuggable APK must never be signed or handed to the user.'
             exit 1
