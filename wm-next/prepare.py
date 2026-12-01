@@ -147,7 +147,7 @@ patch(otp_source, """    /** The code was used, dismissed, or expired — drop i
     }
 }""")
 patch(otp_source, "if (!value) NotificationOtpBus.clear()", "if (!value) NotificationOtpBus.forgetAll()")
-val otp_test = f"core/content/src/test/java/{base}/core/otp/NotificationOtpSeenTest.kt"
+otp_test = f"core/content/src/test/java/{base}/core/otp/NotificationOtpSeenTest.kt"
 patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
         val at = 4_000_000L
         arrived("KX4Q9Z", at)
