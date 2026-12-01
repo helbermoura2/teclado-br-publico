@@ -32,7 +32,7 @@ jobs:
       - name: Compile experimental international keyboard
         run: |
           cd "$RUNNER_TEMP/wm"
-          ./gradlew assembleIntlDebug -Pwmkb.skipBenchmarks=true --stacktrace
+          ./gradlew assembleIntlFast -Pwmkb.skipBenchmarks=true --stacktrace
       - name: Test update channel, AI proofreading, clipboard safety and editing actions
         run: |
           cd "$RUNNER_TEMP/wm"
@@ -45,10 +45,16 @@ jobs:
       - name: Inspect generated manifest before making pilot available
         run: |
           set -euo pipefail
-          APK=$(find "$RUNNER_TEMP/wm/app/build/outputs/apk/intl/debug" -name '*.apk' | head -1)
+          APK=$(find "$RUNNER_TEMP/wm/app/build/outputs/apk/intl/fast" -name '*.apk' | head -1)
           test -n "$APK"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
-          "$AAPT" dump badging "$APK" | head -10
+          "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/pilot-badging.txt"
+          head -10 "$RUNNER_TEMP/pilot-badging.txt"
+          grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='520' versionName='0.1.6-hbx-next'" "$RUNNER_TEMP/pilot-badging.txt"
+          if grep -q 'application-debuggable' "$RUNNER_TEMP/pilot-badging.txt"; then
+            echo 'A debuggable APK must never be signed or handed to the user.'
+            exit 1
+          fi
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/pilot-manifest.txt"
           grep -q 'br.com.tecladobr.wm.next' "$RUNNER_TEMP/pilot-manifest.txt"
           if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|SYSTEM_ALERT_WINDOW' "$RUNNER_TEMP/pilot-manifest.txt"; then
