@@ -36,12 +36,12 @@ jobs:
       - name: Test update channel, AI proofreading, clipboard safety and editing actions
         run: |
           cd "$RUNNER_TEMP/wm"
-          ./gradlew :app:testIntlDebugUnitTest -Pwmkb.skipBenchmarks=true --tests '*HbxNextUpdateChannelTest' --tests '*HbxProofreadingTest' --tests '*HbxNextClipboardTest' --tests '*HbxNextEditingTest' --tests '*ClipboardStoreTest' --tests '*ClipSensitivityTest' --tests '*ClipboardBackupRulesTest' --stacktrace
+          ./gradlew :app:testIntlDebugUnitTest -Pwmkb.skipBenchmarks=true --tests '*HbxNextUpdateChannelTest' --tests '*HbxProofreadingTest' --tests '*HbxNextClipboardTest' --tests '*HbxNextEditingTest' --tests '*ClipboardStoreTest' --tests '*ClipSensitivityTest' --tests '*ClipboardBackupRulesTest' --tests '*NotificationOtpExtractorTest' --stacktrace
       - name: Test Android clipboard flags, private copies and AI privacy
         run: |
           cd "$RUNNER_TEMP/wm"
-          ./gradlew :feature:ime:testDebugUnitTest -Pwmkb.skipBenchmarks=true --tests '*ClipboardWriteGateTest' --tests '*KeyboardClipboardTest' --tests '*SystemClipMatchTest' --tests '*MeaningLookupTest' --stacktrace
-          ./gradlew :core:content:testDebugUnitTest -Pwmkb.skipBenchmarks=true --tests '*ClipboardSyncSanitizerTest' --stacktrace
+          ./gradlew :feature:ime:testDebugUnitTest -Pwmkb.skipBenchmarks=true --tests '*ClipboardWriteGateTest' --tests '*KeyboardClipboardTest' --tests '*SystemClipMatchTest' --tests '*MeaningLookupTest' --tests '*NotificationOtpHarvestTest' --stacktrace
+          ./gradlew :core:content:testDebugUnitTest -Pwmkb.skipBenchmarks=true --tests '*ClipboardSyncSanitizerTest' --tests '*NotificationOtpSeenTest' --stacktrace
       - name: Inspect generated manifest before making pilot available
         run: |
           set -euo pipefail
@@ -50,17 +50,19 @@ jobs:
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
           "$AAPT" dump badging "$APK" > "$RUNNER_TEMP/pilot-badging.txt"
           head -10 "$RUNNER_TEMP/pilot-badging.txt"
-          grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='520' versionName='0.1.6-hbx-next'" "$RUNNER_TEMP/pilot-badging.txt"
+          grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='530' versionName='0.1.7-hbx-next'" "$RUNNER_TEMP/pilot-badging.txt"
           if grep -q 'application-debuggable' "$RUNNER_TEMP/pilot-badging.txt"; then
             echo 'A debuggable APK must never be signed or handed to the user.'
             exit 1
           fi
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > "$RUNNER_TEMP/pilot-manifest.txt"
           grep -q 'br.com.tecladobr.wm.next' "$RUNNER_TEMP/pilot-manifest.txt"
-          if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|SYSTEM_ALERT_WINDOW' "$RUNNER_TEMP/pilot-manifest.txt"; then
-            echo 'Unexpected sensitive service or overlay permission in merged manifest'
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|SYSTEM_ALERT_WINDOW' "$RUNNER_TEMP/pilot-manifest.txt"; then
+            echo 'Unexpected accessibility service or overlay permission in merged manifest'
             exit 1
           fi
+          grep -Fq 'com.wasimaster.wmkeyboard.core.media.MediaNotificationListener' "$RUNNER_TEMP/pilot-manifest.txt"
+          test "$(grep -c 'BIND_NOTIFICATION_LISTENER_SERVICE' "$RUNNER_TEMP/pilot-manifest.txt")" -eq 1
           mkdir -p pilot-artifacts
           cp "$APK" pilot-artifacts/
           cp "$RUNNER_TEMP/pilot-manifest.txt" pilot-artifacts/

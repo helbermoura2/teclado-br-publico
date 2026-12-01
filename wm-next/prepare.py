@@ -22,8 +22,8 @@ ime = f"feature/ime/src/main/java/{base}/ime/ui"
 tools = f"core/tools/src/main/java/{base}/core/tools"
 clip = f"core/content/src/main/java/{base}/core/clipboard"
 patch("app/build.gradle.kts", 'applicationId = "com.wasimaster.wmkeyboard"', 'applicationId = "br.com.tecladobr.wm.next"')
-patch("gradle.properties", "wmkb.versionName=0.6.8rc1", "wmkb.versionName=0.1.6-hbx-next")
-patch("gradle.properties", "wmkb.versionCode=46", "wmkb.versionCode=52")
+patch("gradle.properties", "wmkb.versionName=0.6.8rc1", "wmkb.versionName=0.1.7-hbx-next")
+patch("gradle.properties", "wmkb.versionCode=46", "wmkb.versionCode=53")
 # Disable automatic sticker suggestions while typing; manual emoji/stickers remain.
 patch(f"core/settings/src/main/java/{base}/core/settings/DynamicStickerSettings.kt",
       "val inTray: Boolean = true,", "val inTray: Boolean = false,")
@@ -94,12 +94,22 @@ if len(re.findall(r"\bval\s+sensitiveHandling\s*:\s*SensitiveClipHandling\s*=\s*
 if len(re.findall(r"\bval\s+expiryMinutes\s*:\s*Int\s*=\s*(?:24\s*\*\s*60|1440)\s*,", block)) != 1:
     raise RuntimeError("Review clipboard 24-hour expiry before building")
 # The first build is a separate app. Do not use a production signing key or
-# update.json. Remove screen access/overlay/listener declarations from manifests.
+# update.json. Remove accessibility and overlay capabilities, but retain the
+# upstream notification listener as an opt-in OTP safeguard. Android does not
+# grant notification access merely because this service is declared.
 for p in (root / "app/src").rglob("AndroidManifest.xml"):
     s = p.read_text(encoding="utf-8")
-    s = re.sub(r"<service\b[^>]*android:permission=\"android\.permission\.BIND_(?:ACCESSIBILITY_SERVICE|NOTIFICATION_LISTENER_SERVICE)\"[^>]*(?:/>|>[\s\S]*?</service>)", "", s)
+    s = re.sub(r"<service\b[^>]*android:permission=\"android\.permission\.BIND_ACCESSIBILITY_SERVICE\"[^>]*(?:/>|>[\s\S]*?</service>)", "", s)
     s = re.sub(r"<uses-permission\b[^>]*android:name=\"android\.permission\.SYSTEM_ALERT_WINDOW\"[^>]*/>", "", s)
     p.write_text(s, encoding="utf-8")
+otp_manifest = (root / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+if 'android:name="com.wasimaster.wmkeyboard.core.media.MediaNotificationListener"' not in otp_manifest:
+    raise RuntimeError("Upstream opt-in OTP notification listener disappeared")
+if 'android.permission.BIND_NOTIFICATION_LISTENER_SERVICE' not in otp_manifest:
+    raise RuntimeError("Upstream OTP notification-listener binding disappeared")
+otp_listener = root / "core/content/src/main/java/com/wasimaster/wmkeyboard/core/media/MediaNotificationListener.kt"
+if "if (!NotificationOtpCapture.isEnabled(this)) return" not in otp_listener.read_text(encoding="utf-8"):
+    raise RuntimeError("OTP notification listener is no longer gated by the user's capture setting")
 # Upstream NPU settings still import two icons from the removed extended
 # Material Icons library. Use the existing local Material Symbols instead.
 npu = f"app/src/main/java/{base}/app/NpuBuildSettings.kt"

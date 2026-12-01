@@ -14,6 +14,8 @@ class HbxNextClipboardTest {
 
         // Android clearing an ordinary primary clip must not clear local history.
         store.systemClipChanged(copied, secret = false)
+        // Model Android removing the primary clip after this ordinary copy.
+        store.systemClipChanged(null, secret = false)
         assertNull(store.forgetCleared())
         assertEquals(
             listOf("texto comum"),
