@@ -45,9 +45,14 @@ jobs:
           mapfile -t apks < <(find pilot -type f -name '*.apk')
           test "${#apks[@]}" -eq 1
           tools_dir="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools_dir/apksigner" verify "${apks[0]}"
+          unzip -t "${apks[0]}" >/dev/null
+          "$tools_dir/zipalign" -c -v 4 "${apks[0]}"
           "$tools_dir/aapt" dump badging "${apks[0]}" > badging.txt
           grep -Fq "package: name='br.com.tecladobr.wm.next' versionCode='$((BASE_CODE*10))' versionName='$VERSION-hbx-next'" badging.txt
+          if grep -q 'application-debuggable' badging.txt; then
+            echo "::error::Refusing to sign a debuggable pilot APK."
+            exit 1
+          fi
           "$tools_dir/aapt" dump xmltree "${apks[0]}" AndroidManifest.xml > manifest.txt
           if grep -E 'BIND_ACCESSIBILITY_SERVICE|BIND_NOTIFICATION_LISTENER_SERVICE|SYSTEM_ALERT_WINDOW' manifest.txt; then
             echo "::error::Unexpected accessibility, notification-listener or overlay capability in merged manifest."
