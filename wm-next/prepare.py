@@ -286,7 +286,12 @@ patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
         assertFalse(NotificationOtpBus.seenWithin("AB1234", 6_000_005L))
     }
 }""")
-if "fun optingOutForgetsAllRecentlySeenCodes()" not in c || "fun optingOutWaitsForInFlightCaptureAndErasesIt()" not in c) throw new Error("Both OTP regression tests must remain in the preparation script");
+otp_test_content = (root / otp_test).read_text(encoding="utf-8")
+if (
+    "fun optingOutForgetsAllRecentlySeenCodes()" not in otp_test_content
+    or "fun optingOutWaitsForInFlightCaptureAndErasesIt()" not in otp_test_content
+):
+    raise RuntimeError("Both OTP regression tests must remain in the prepared upstream")
 # Upstream NPU settings still import two icons from the removed extended
 # Material Icons library. Use the existing local Material Symbols instead.
 npu = f"app/src/main/java/{base}/app/NpuBuildSettings.kt"
