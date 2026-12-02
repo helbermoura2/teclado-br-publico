@@ -22,8 +22,8 @@ ime = f"feature/ime/src/main/java/{base}/ime/ui"
 tools = f"core/tools/src/main/java/{base}/core/tools"
 clip = f"core/content/src/main/java/{base}/core/clipboard"
 patch("app/build.gradle.kts", 'applicationId = "com.wasimaster.wmkeyboard"', 'applicationId = "br.com.tecladobr.wm.next"')
-patch("gradle.properties", "wmkb.versionName=0.6.8rc1", "wmkb.versionName=0.1.8-hbx-next")
-patch("gradle.properties", "wmkb.versionCode=46", "wmkb.versionCode=54")
+patch("gradle.properties", "wmkb.versionName=0.6.8rc1", "wmkb.versionName=0.1.9-hbx-next")
+patch("gradle.properties", "wmkb.versionCode=46", "wmkb.versionCode=55")
 # Disable automatic sticker suggestions while typing; manual emoji/stickers remain.
 patch(f"core/settings/src/main/java/{base}/core/settings/DynamicStickerSettings.kt",
       "val inTray: Boolean = true,", "val inTray: Boolean = false,")
@@ -120,6 +120,18 @@ patch(otp_source, "object NotificationOtpCapture {", """internal object Notifica
 
     /** Shared gate for notification reads and the user's opt-out operation. */
     fun <T> withLock(action: () -> T): T = synchronized(lock) { action() }
+
+    /** Execute one complete capture transaction only while the setting is enabled. */
+    fun <T> withCaptureEnabled(isEnabled: () -> Boolean, action: () -> T): T? =
+        synchronized(lock) { if (isEnabled()) action() else null }
+
+    /** Publish the new preference and perform opt-out cleanup as one transaction. */
+    fun setEnabled(update: () -> Unit, onDisabled: () -> Unit) {
+        synchronized(lock) {
+            update()
+            onDisabled()
+        }
+    }
 }
 
 object NotificationOtpCapture {""")
@@ -144,17 +156,19 @@ patch(otp_source, """    fun isEnabled(context: Context): Boolean =
      * queued scans observe the disabled state and do not read notification text.
      */
     fun <T> withCaptureEnabled(context: Context, action: () -> T): T? =
-        NotificationOtpCaptureLock.withLock {
-            if (isEnabledLocked(context)) action() else null
-        }
+        NotificationOtpCaptureLock.withCaptureEnabled({ isEnabledLocked(context) }, action)
 
     fun setEnabled(context: Context, value: Boolean) {
-        NotificationOtpCaptureLock.withLock {
-            cached = value
-            prefs(context).edit().putBoolean(KEY_ENABLED, value).apply()
-            // Turning the feature off must also drop every code and match marker.
-            if (!value) NotificationOtpBus.forgetAll()
-        }
+        NotificationOtpCaptureLock.setEnabled(
+            update = {
+                cached = value
+                prefs(context).edit().putBoolean(KEY_ENABLED, value).apply()
+            },
+            onDisabled = {
+                // Turning the feature off must also drop every code and match marker.
+                if (!value) NotificationOtpBus.forgetAll()
+            },
+        )
     }""")
 patch(otp_source, """    /** The code was used, dismissed, or expired — drop it everywhere at once. */
     fun clear() {
@@ -245,15 +259,17 @@ patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
         val failure = AtomicReference<Throwable?>(null)
+        val captureResult = AtomicReference<Boolean?>(null)
         val processing = Thread {
             try {
-                NotificationOtpCaptureLock.withLock {
-                    if (enabled) {
+                captureResult.set(
+                    NotificationOtpCaptureLock.withCaptureEnabled({ enabled }) {
                         entered.countDown()
                         check(release.await(5, TimeUnit.SECONDS))
                         arrived("AB1234", 6_000_000L)
-                    }
-                }
+                        true
+                    },
+                )
             } catch (t: Throwable) {
                 failure.set(t)
             }
@@ -265,10 +281,10 @@ patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
         val disableFinished = CountDownLatch(1)
         val disabling = Thread {
             disableStarted.countDown()
-            NotificationOtpCaptureLock.withLock {
-                enabled = false
-                NotificationOtpBus.forgetAll()
-            }
+            NotificationOtpCaptureLock.setEnabled(
+                update = { enabled = false },
+                onDisabled = { NotificationOtpBus.forgetAll() },
+            )
             disableFinished.countDown()
         }
         disabling.start()
@@ -281,17 +297,39 @@ patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
         assertFalse(processing.isAlive)
         assertFalse(disabling.isAlive)
         assertNull(failure.get())
+        assertTrue(captureResult.get() == true)
         assertFalse(enabled)
         assertNull(NotificationOtpBus.latest.value)
         assertFalse(NotificationOtpBus.seenWithin("AB1234", 6_000_005L))
+
+        var queuedReadExecuted = false
+        val queuedResult = NotificationOtpCaptureLock.withCaptureEnabled({ enabled }) {
+            queuedReadExecuted = true
+            true
+        }
+        assertNull(queuedResult)
+        assertFalse(queuedReadExecuted)
     }
 }""")
 otp_test_content = (root / otp_test).read_text(encoding="utf-8")
 if (
     "fun optingOutForgetsAllRecentlySeenCodes()" not in otp_test_content
     or "fun optingOutWaitsForInFlightCaptureAndErasesIt()" not in otp_test_content
+    or "NotificationOtpCaptureLock.withCaptureEnabled({ enabled })" not in otp_test_content
+    or "NotificationOtpCaptureLock.setEnabled(" not in otp_test_content
 ):
-    raise RuntimeError("Both OTP regression tests must remain in the prepared upstream")
+    raise RuntimeError("Both OTP regressions must exercise the shared capture gate")
+otp_source_content = (root / otp_source).read_text(encoding="utf-8")
+monitor_content = (root / monitor_source).read_text(encoding="utf-8")
+for contract in (
+    "NotificationOtpCaptureLock.withCaptureEnabled({ isEnabledLocked(context) }, action)",
+    "NotificationOtpCaptureLock.setEnabled(",
+    "if (!value) NotificationOtpBus.forgetAll()",
+):
+    if contract not in otp_source_content:
+        raise RuntimeError(f"OTP production opt-out wiring changed: {contract}")
+if "NotificationOtpCapture.withCaptureEnabled(context)" not in monitor_content:
+    raise RuntimeError("OTP monitor no longer gates each notification transaction")
 # Upstream NPU settings still import two icons from the removed extended
 # Material Icons library. Use the existing local Material Symbols instead.
 npu = f"app/src/main/java/{base}/app/NpuBuildSettings.kt"
