@@ -35,7 +35,7 @@ jobs:
           code="$(jq -r .baseVersionCode "$request")"
           asset="wmkeyboard-$version-hbx-next-vc$code-full-intl-universal.apk"
           gh api "repos/$GH_REPO/actions/runs/$run" | jq -e --arg sha "$sha" '.conclusion == "success" and .head_sha == $sha and .head_branch == "feat/wm-hbx-next" and .name == "HBX Next WM Keyboard pilot"'
-          gh api "repos/$GH_REPO/compare/$sha...$GITHUB_SHA" | jq -e '(.status == "ahead" or .status == "identical") and .behind_by == 0 and ([.files[].filename] | all(. == ".github/workflows/wm-next-signing-check.yml" or . == ".github/hbx-next-signing-check-request.json"))'
+          gh api "repos/$GH_REPO/compare/$sha...$GITHUB_SHA" | jq -e '(.status == "ahead" or .status == "identical") and .behind_by == 0 and ([.files[].filename] | all(. == ".github/workflows/wm-next-signing-check.yml" or . == ".github/workflows/wm-next-preview-download.yml" or . == ".github/hbx-next-signing-check-request.json"))'
           printf 'RUN_ID=%s\nAPPROVED_SHA=%s\nVERSION=%s\nBASE_CODE=%s\nASSET=%s\n' "$run" "$sha" "$version" "$code" "$asset" >> "$GITHUB_ENV"
       - name: Recover and inspect the successful pilot APK
         shell: bash
