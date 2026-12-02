@@ -25,21 +25,31 @@ class HbxNextClipboardTest {
     }
 
     @Test
-    fun generatedPasswordsAndBareOtpCodesAreDetectedAndKeptSensitive() {
+    fun generatedPasswordsAndBareOtpCodesAreDetectedWithoutNotificationAccess() {
         val store = ClipboardStore(storageFile = null)
         val passwordText = "Tr0ub4dor&3xz"
         val otpText = "483920"
 
-        assertTrue(ClipSensitivity.looksSensitive(passwordText))
-        assertTrue(ClipSensitivity.looksSensitive(otpText))
+        assertTrue(ClipSensitivity.shouldProtectHistory(passwordText, detectionEnabled = true))
+        assertTrue(ClipSensitivity.shouldProtectHistory(otpText, detectionEnabled = true))
+        assertTrue(ClipSensitivity.shouldProtectHistory("G4K7QP", detectionEnabled = true))
+        assertFalse(ClipSensitivity.shouldProtectHistory("2026", detectionEnabled = true))
+        assertFalse(ClipSensitivity.shouldProtectHistory("Your code is 483920", detectionEnabled = true))
+        assertFalse(ClipSensitivity.shouldProtectHistory(otpText, detectionEnabled = false))
 
-        val password = store.add(passwordText, now = 1L, sensitive = true)!!
+        val password = store.add(
+            passwordText, now = 1L,
+            sensitive = ClipSensitivity.shouldProtectHistory(passwordText, detectionEnabled = true),
+        )!!
         assertTrue(password.sensitive)
         assertFalse(password.clipEditable)
         store.systemClipChanged(password, secret = false)
         assertEquals(password.id, store.forgetCleared()?.id)
 
-        val otp = store.add(otpText, now = 2L, sensitive = true)!!
+        val otp = store.add(
+            otpText, now = 2L,
+            sensitive = ClipSensitivity.shouldProtectHistory(otpText, detectionEnabled = true),
+        )!!
         assertTrue(otp.sensitive)
         assertFalse(otp.clipEditable)
         store.systemClipChanged(otp, secret = false)

@@ -80,6 +80,28 @@ required_clipboard_contract = (
 for contract in required_clipboard_contract:
     if contract not in s:
         raise RuntimeError(f"Upstream clipboard safety contract changed: {contract}")
+# HBX Next deliberately favors OTP privacy over retaining ambiguous short IDs.
+# A standalone 4-8 character alphanumeric token containing a digit is treated
+# as sensitive even when the optional notification listener is unavailable.
+patch(f"{clip}/ClipSensitivity.kt", """    fun looksSensitive(text: String): Boolean {
+        val token = text.trim()
+        if (token.isEmpty() || token.any { it.isWhitespace() }) return false
+        if (isBareCode(token)) return true
+        return isGeneratedSecret(token)
+    }""", """    fun looksSensitive(text: String): Boolean {
+        val token = text.trim()
+        if (token.isEmpty() || token.any { it.isWhitespace() }) return false
+        if (isBareCode(token)) return true
+        return isGeneratedSecret(token)
+    }
+
+    /**
+     * HBX Next clipboard-history policy. Protect OTP-shaped bare codes without
+     * depending on optional notification access. This may also classify short IDs.
+     */
+    fun shouldProtectHistory(text: String, detectionEnabled: Boolean): Boolean =
+        detectionEnabled && looksSensitive(text)
+""")
 settings = root / f"core/settings/src/main/java/{base}/core/settings/SettingsRepository.kt"
 s = settings.read_text(encoding="utf-8")
 # The pinned upstream already defaults to NEVER_SAVE and 24 hours.
@@ -468,9 +490,41 @@ patch(f"{tools}/AiActions.kt", """        AiActionSpec(
         ),
         AiActionSpec(
             id = CUSTOM_ID,""")
+patch("app/src/main/res/values/strings_clipboard.xml", """    <string name="clipboard_detect_sensitive_subtitle">Also treat a clip that looks like a generated password, or a code that a notification just brought, as sensitive, not only the clips that the copying app marks</string>
+    <string name="clipboard_detect_sensitive_info">Most password managers are older than the sensitive mark of Android. The keyboard looks for their passwords on your device, and the test is narrow on purpose. A clip matches only when the whole clip is one long token mixing capital letters, small letters, digits and symbols. A bare number or code counts only when a notification brought that same code in the last 10 minutes, which needs notification access for one-time codes. Any other number or code, such as one copied out of a game, is kept like any other clip. Sentences, links and email addresses never match.</string>""", """    <string name="clipboard_detect_sensitive_subtitle">Also treat generated passwords and standalone 4–8 character codes containing a digit as sensitive, even without notification access</string>
+    <string name="clipboard_detect_sensitive_info">Most password managers are older than the sensitive mark of Android. The keyboard detects generated passwords and standalone uppercase/digit tokens of 4–8 characters containing at least one digit, even when notification access is off. This deliberately favors privacy and may also hide short order, game or reference IDs from clipboard history. Four-digit years from 1900 to 2099, sentences, links and email addresses do not match. The original copy remains available on the Android clipboard for immediate pasting.</string>""")
 # Built-in local proofreading uses only the selected field and a compact prompt.
 # Keep the original engine and the editor's existing replacement guards.
 service = f"feature/ime/src/main/java/{base}/ime/WMKeyboardService.kt"
+patch(service, """        // Our own read of the text, for the password managers that predate the
+        // flag, and for a bare code only when a notification brought that very
+        // code in the last few minutes: a number copied out of a game or an
+        // order code is the same shape, and "Never save it" dropped every one
+        // (Telegram). With notification access off, nothing matches.
+        val detecting = handling != SensitiveClipHandling.KEEP && state.settings.clipboard.detectSensitive
+        val looksSecret = detecting && (
+            ClipSensitivity.looksSecretToKeepOut(text) ||
+                ClipSensitivity.isBareCode(text.trim()) &&
+                com.wasimaster.wmkeyboard.core.otp.NotificationOtpBus.seenWithin(text.trim(), System.currentTimeMillis())
+            )""", """        // Protect OTP-shaped bare codes even when optional notification access
+        // is off. This may also hide standalone order/game/reference IDs.
+        val detecting = handling != SensitiveClipHandling.KEEP && state.settings.clipboard.detectSensitive
+        val looksSecret = ClipSensitivity.shouldProtectHistory(text, detecting)""")
+patch(service, """        val flagged = marked && handling != SensitiveClipHandling.KEEP
+        if (flagged && handling == SensitiveClipHandling.NEVER_SAVE) {
+            ClipboardDiagnostics.onSensitiveDrop()
+            return
+        }""", """        val flagged = marked && handling != SensitiveClipHandling.KEEP
+        val detecting = handling != SensitiveClipHandling.KEEP && state.settings.clipboard.detectSensitive
+        val looksSecret = ClipSensitivity.shouldProtectHistory(text, detecting)
+        if ((flagged || looksSecret) && handling == SensitiveClipHandling.NEVER_SAVE) {
+            ClipboardDiagnostics.onSensitiveDrop()
+            return
+        }""")
+patch(service, "val ruled = if (secureKept || flagged) text else tidyCopy(text, state.settings.clipboard)",
+              "val ruled = if (secureKept || flagged || looksSecret) text else tidyCopy(text, state.settings.clipboard)")
+patch(service, "val added = clipboardStore.add(tidied, sensitive = secureCopyMasked(state) || flagged) ?: return",
+              "val added = clipboardStore.add(tidied, sensitive = secureCopyMasked(state) || flagged || looksSecret) ?: return")
 patch(service, "import com.wasimaster.wmkeyboard.core.tools.AiPrompts",
       "import com.wasimaster.wmkeyboard.core.tools.AiPrompts\nimport com.wasimaster.wmkeyboard.core.tools.HbxProofreading")
 patch(service, """        val modelId = effectiveLocalModelId(settings)
