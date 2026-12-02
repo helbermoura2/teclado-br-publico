@@ -22,8 +22,8 @@ ime = f"feature/ime/src/main/java/{base}/ime/ui"
 tools = f"core/tools/src/main/java/{base}/core/tools"
 clip = f"core/content/src/main/java/{base}/core/clipboard"
 patch("app/build.gradle.kts", 'applicationId = "com.wasimaster.wmkeyboard"', 'applicationId = "br.com.tecladobr.wm.next"')
-patch("gradle.properties", "wmkb.versionName=0.6.8rc1", "wmkb.versionName=0.1.9-hbx-next")
-patch("gradle.properties", "wmkb.versionCode=46", "wmkb.versionCode=55")
+patch("gradle.properties", "wmkb.versionName=0.6.8rc1", "wmkb.versionName=0.1.10-hbx-next")
+patch("gradle.properties", "wmkb.versionCode=46", "wmkb.versionCode=56")
 # Disable automatic sticker suggestions while typing; manual emoji/stickers remain.
 patch(f"core/settings/src/main/java/{base}/core/settings/DynamicStickerSettings.kt",
       "val inTray: Boolean = true,", "val inTray: Boolean = false,")
@@ -213,6 +213,48 @@ patch(monitor_source, """    fun process(context: Context, sbn: StatusBarNotific
     private fun processEnabled(context: Context, sbn: StatusBarNotification): Boolean {
         // Our own notifications, and anything pinned: a media session, a
 """)
+# Serialize UI-side OTP dismissal/expiry with the capture gate as well.
+# Otherwise clear() can read the current code, lose a race to forgetAll(),
+# and reinsert its match marker after opt-out has completed.
+patch(otp_source, """    /** The code was used, dismissed, or expired — drop it everywhere at once. */
+    fun clear() {
+        _latest.value?.let { otp ->
+            val key = keyOf(otp)
+            synchronized(firstSeen) {
+                firstSeen.getOrPut(key) { otp.postedAt }
+                retired.add(key)
+            }
+        }
+        _latest.value = null
+    }
+
+    /** Forget every in-memory code when the user opts out of notification capture. */
+    fun forgetAll() {
+        _latest.value = null
+        synchronized(firstSeen) {
+            firstSeen.clear()
+            retired.clear()
+        }
+    }""", """    /** The code was used, dismissed, or expired — drop it everywhere at once. */
+    fun clear() = NotificationOtpCaptureLock.withLock {
+        _latest.value?.let { otp ->
+            val key = keyOf(otp)
+            synchronized(firstSeen) {
+                firstSeen.getOrPut(key) { otp.postedAt }
+                retired.add(key)
+            }
+        }
+        _latest.value = null
+    }
+
+    /** Forget every in-memory code when the user opts out of notification capture. */
+    fun forgetAll() = NotificationOtpCaptureLock.withLock {
+        _latest.value = null
+        synchronized(firstSeen) {
+            firstSeen.clear()
+            retired.clear()
+        }
+    }""")
 otp_test = f"core/content/src/test/java/{base}/core/otp/NotificationOtpSeenTest.kt"
 patch(otp_test, """package com.wasimaster.wmkeyboard.core.otp
 
@@ -310,6 +352,72 @@ patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
         assertNull(queuedResult)
         assertFalse(queuedReadExecuted)
     }
+
+    @Test fun optingOutSerializesConcurrentDismissalAndErasesMarkers() {
+        NotificationOtpBus.forgetAll()
+        val at = 7_000_000L
+        arrived("CD5678", at)
+        val gateEntered = CountDownLatch(1)
+        val releaseGate = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>(null)
+        val gateHolder = Thread {
+            try {
+                NotificationOtpCaptureLock.withLock {
+                    gateEntered.countDown()
+                    check(releaseGate.await(5, TimeUnit.SECONDS))
+                }
+            } catch (t: Throwable) {
+                failure.set(t)
+            }
+        }
+        gateHolder.start()
+        assertTrue(gateEntered.await(5, TimeUnit.SECONDS))
+
+        val clearStarted = CountDownLatch(1)
+        val clearFinished = CountDownLatch(1)
+        val disableStarted = CountDownLatch(1)
+        val disableFinished = CountDownLatch(1)
+        val clearing = Thread {
+            try {
+                clearStarted.countDown()
+                NotificationOtpBus.clear()
+                clearFinished.countDown()
+            } catch (t: Throwable) {
+                failure.set(t)
+            }
+        }
+        val disabling = Thread {
+            try {
+                disableStarted.countDown()
+                NotificationOtpCaptureLock.setEnabled(
+                    update = {},
+                    onDisabled = { NotificationOtpBus.forgetAll() },
+                )
+                disableFinished.countDown()
+            } catch (t: Throwable) {
+                failure.set(t)
+            }
+        }
+        clearing.start()
+        disabling.start()
+        assertTrue(clearStarted.await(5, TimeUnit.SECONDS))
+        assertTrue(disableStarted.await(5, TimeUnit.SECONDS))
+        assertFalse(clearFinished.await(500, TimeUnit.MILLISECONDS))
+        assertFalse(disableFinished.await(500, TimeUnit.MILLISECONDS))
+
+        releaseGate.countDown()
+        assertTrue(clearFinished.await(5, TimeUnit.SECONDS))
+        assertTrue(disableFinished.await(5, TimeUnit.SECONDS))
+        gateHolder.join(5_000L)
+        clearing.join(5_000L)
+        disabling.join(5_000L)
+        assertFalse(gateHolder.isAlive)
+        assertFalse(clearing.isAlive)
+        assertFalse(disabling.isAlive)
+        assertNull(failure.get())
+        assertNull(NotificationOtpBus.latest.value)
+        assertFalse(NotificationOtpBus.seenWithin("CD5678", at + 5_000L))
+    }
 }""")
 otp_test_content = (root / otp_test).read_text(encoding="utf-8")
 if (
@@ -317,6 +425,7 @@ if (
     or "fun optingOutWaitsForInFlightCaptureAndErasesIt()" not in otp_test_content
     or "NotificationOtpCaptureLock.withCaptureEnabled({ enabled })" not in otp_test_content
     or "NotificationOtpCaptureLock.setEnabled(" not in otp_test_content
+    or "fun optingOutSerializesConcurrentDismissalAndErasesMarkers()" not in otp_test_content
 ):
     raise RuntimeError("Both OTP regressions must exercise the shared capture gate")
 otp_source_content = (root / otp_source).read_text(encoding="utf-8")
@@ -325,6 +434,8 @@ for contract in (
     "NotificationOtpCaptureLock.withCaptureEnabled({ isEnabledLocked(context) }, action)",
     "NotificationOtpCaptureLock.setEnabled(",
     "if (!value) NotificationOtpBus.forgetAll()",
+    "fun clear() = NotificationOtpCaptureLock.withLock {",
+    "fun forgetAll() = NotificationOtpCaptureLock.withLock {",
 ):
     if contract not in otp_source_content:
         raise RuntimeError(f"OTP production opt-out wiring changed: {contract}")
