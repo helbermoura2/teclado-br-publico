@@ -20,7 +20,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       HBX_NEXT_CERT_SHA256: '8bf0467437ebef3c031c790ff291f1eafd7e16c007cba7a7d502b27ce1776d38'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read approved build request
         shell: bash
         run: |
