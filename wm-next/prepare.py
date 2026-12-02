@@ -111,9 +111,46 @@ otp_listener = root / "core/content/src/main/java/com/wasimaster/wmkeyboard/core
 if "if (!NotificationOtpCapture.isEnabled(this)) return" not in otp_listener.read_text(encoding="utf-8"):
     raise RuntimeError("OTP notification listener is no longer gated by the user's capture setting")
 # Opting out must erase every recently seen OTP from memory, not only the
-# currently displayed chip. Normal use/dismissal still keeps its short-lived
-# match marker so a copied code remains excluded from clipboard history.
+# currently displayed chip. Serialize each notification read/extract/publish
+# transaction with opt-out so a background shade scan cannot republish a code
+# after the user has turned capture off.
 otp_source = f"core/content/src/main/java/{base}/core/otp/NotificationOtp.kt"
+patch(otp_source, """    fun isEnabled(context: Context): Boolean =
+        cached ?: prefs(context).getBoolean(KEY_ENABLED, false).also { cached = it }
+
+    fun setEnabled(context: Context, value: Boolean) {
+        cached = value
+        prefs(context).edit().putBoolean(KEY_ENABLED, value).apply()
+        // Turning the feature off must also drop a code already captured —
+        // holding it would be exactly the reading the user just opted out of.
+        if (!value) NotificationOtpBus.clear()
+    }""", """    private val captureLock = Any()
+
+    private fun isEnabledLocked(context: Context): Boolean =
+        cached ?: prefs(context).getBoolean(KEY_ENABLED, false).also { cached = it }
+
+    fun isEnabled(context: Context): Boolean = synchronized(captureLock) {
+        isEnabledLocked(context)
+    }
+
+    /**
+     * Holds the capture gate for one complete notification transaction.
+     * Opting out waits for an in-flight transaction, then clears its result;
+     * queued scans observe the disabled state and do not read notification text.
+     */
+    fun <T> withCaptureEnabled(context: Context, action: () -> T): T? =
+        synchronized(captureLock) {
+            if (isEnabledLocked(context)) action() else null
+        }
+
+    fun setEnabled(context: Context, value: Boolean) {
+        synchronized(captureLock) {
+            cached = value
+            prefs(context).edit().putBoolean(KEY_ENABLED, value).apply()
+            // Turning the feature off must also drop every code and match marker.
+            if (!value) NotificationOtpBus.forgetAll()
+        }
+    }""")
 patch(otp_source, """    /** The code was used, dismissed, or expired — drop it everywhere at once. */
     fun clear() {
         _latest.value?.let { otp ->
@@ -146,8 +183,42 @@ patch(otp_source, """    /** The code was used, dismissed, or expired — drop i
         }
     }
 }""")
-patch(otp_source, "if (!value) NotificationOtpBus.clear()", "if (!value) NotificationOtpBus.forgetAll()")
+monitor_source = f"core/content/src/main/java/{base}/core/otp/NotificationOtpMonitor.kt"
+patch(monitor_source, """    fun process(context: Context, sbn: StatusBarNotification): Boolean {
+        // Our own notifications, and anything pinned: a media session, a
+""", """    fun process(context: Context, sbn: StatusBarNotification): Boolean =
+        NotificationOtpCapture.withCaptureEnabled(context) {
+            processEnabled(context, sbn)
+        } ?: false
+
+    private fun processEnabled(context: Context, sbn: StatusBarNotification): Boolean {
+        // Our own notifications, and anything pinned: a media session, a
+""")
+# The core OTP module needs the same Robolectric test runtime already used by
+# the app module, so the opt-out/scan concurrency regression is exercised.
+patch("core/content/build.gradle.kts", "    testImplementation(libs.junit)\n",
+      "    testImplementation(libs.junit)\n    testImplementation(libs.robolectric)\n")
 otp_test = f"core/content/src/test/java/{base}/core/otp/NotificationOtpSeenTest.kt"
+patch(otp_test, """package com.wasimaster.wmkeyboard.core.otp
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+""", """package com.wasimaster.wmkeyboard.core.otp
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+""")
+patch(otp_test, "class NotificationOtpSeenTest {",
+      "@RunWith(RobolectricTestRunner::class)\nclass NotificationOtpSeenTest {")
 patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
         val at = 4_000_000L
         arrived("KX4Q9Z", at)
@@ -161,15 +232,49 @@ patch(otp_test, """    @Test fun aUsedCodeStillCounts() {
         assertTrue(NotificationOtpBus.seenWithin("kx4q9z", at + 5_000L))
     }
 
-    @Test fun optingOutForgetsAllRecentlySeenCodes() {
+    @Test fun optingOutWaitsForInFlightCaptureAndErasesIt() {
+        val context = RuntimeEnvironment.getApplication()
+        NotificationOtpCapture.setEnabled(context, false)
         NotificationOtpBus.forgetAll()
-        val at = 5_000_000L
-        arrived("ABC123", at)
-        arrived("ZX9Y8W", at + 1L)
-        NotificationOtpBus.forgetAll()
-        assertFalse(NotificationOtpBus.seenWithin("ABC123", at + 5_000L))
-        assertFalse(NotificationOtpBus.seenWithin("ZX9Y8W", at + 5_000L))
-        assertFalse(NotificationOtpBus.latest.value != null)
+        NotificationOtpCapture.setEnabled(context, true)
+
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>(null)
+        val processing = Thread {
+            try {
+                NotificationOtpCapture.withCaptureEnabled(context) {
+                    entered.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    arrived("AB1234", 6_000_000L)
+                }
+            } catch (t: Throwable) {
+                failure.set(t)
+            }
+        }
+        processing.start()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+
+        val disableStarted = CountDownLatch(1)
+        val disableFinished = CountDownLatch(1)
+        val disabling = Thread {
+            disableStarted.countDown()
+            NotificationOtpCapture.setEnabled(context, false)
+            disableFinished.countDown()
+        }
+        disabling.start()
+        assertTrue(disableStarted.await(5, TimeUnit.SECONDS))
+        assertFalse(disableFinished.await(500, TimeUnit.MILLISECONDS))
+
+        release.countDown()
+        processing.join(5_000L)
+        disabling.join(5_000L)
+        assertFalse(processing.isAlive)
+        assertFalse(disabling.isAlive)
+        assertNull(failure.get())
+        assertFalse(NotificationOtpCapture.isEnabled(context))
+        assertNull(NotificationOtpBus.latest.value)
+        assertFalse(NotificationOtpBus.seenWithin("AB1234", 6_000_005L))
     }
 }""")
 # Upstream NPU settings still import two icons from the removed extended
