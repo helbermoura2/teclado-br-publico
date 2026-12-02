@@ -19,7 +19,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       HBX_NEXT_CERT_SHA256: '8bf0467437ebef3c031c790ff291f1eafd7e16c007cba7a7d502b27ce1776d38'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Validate the approved pilot run and request
         shell: bash
         run: |
@@ -92,7 +92,7 @@ jobs:
           test "$(grep -c 'BIND_NOTIFICATION_LISTENER_SERVICE' signed-manifest.txt)" -eq 1
           sha256sum "$ASSET" > SHA256SUMS.txt
       - name: Upload verified signed APK without publishing a release
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hbx-next-signed-${{ env.VERSION }}
           path: |
