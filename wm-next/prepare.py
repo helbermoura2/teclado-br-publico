@@ -586,7 +586,7 @@ clipboard_test.parent.mkdir(parents=True, exist_ok=True)
 clipboard_test.write_text((Path(__file__).parent / clipboard_test.name).read_text(encoding="utf-8"), encoding="utf-8")
 patch(f"app/src/test/java/{base}/core/clipboard/HbxNextClipboardTest.kt",
       '        assertTrue(ClipSensitivity.shouldProtectHistory("G4K7QP", detectionEnabled = true))',
-      '        assertTrue(ClipSensitivity.shouldProtectHistory("G4K7QP", detectionEnabled = true))\\n        assertTrue(ClipSensitivity.shouldProtectHistory("g4k7qp", detectionEnabled = true))\\n        assertTrue(ClipSensitivity.shouldProtectHistory("ab12cd", detectionEnabled = true))')
+      '        assertTrue(ClipSensitivity.shouldProtectHistory("G4K7QP", detectionEnabled = true))\n        assertTrue(ClipSensitivity.shouldProtectHistory("g4k7qp", detectionEnabled = true))\\n        assertTrue(ClipSensitivity.shouldProtectHistory("ab12cd", detectionEnabled = true))')
 editing_test = root / f"app/src/test/java/{base}/core/layout/HbxNextEditingTest.kt"
 editing_test.parent.mkdir(parents=True, exist_ok=True)
 editing_test.write_text((Path(__file__).parent / editing_test.name).read_text(encoding="utf-8"), encoding="utf-8")
