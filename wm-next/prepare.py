@@ -80,6 +80,9 @@ required_clipboard_contract = (
 for contract in required_clipboard_contract:
     if contract not in s:
         raise RuntimeError(f"Upstream clipboard safety contract changed: {contract}")
+# Normalize OTP token recognition across upper- and lowercase Latin letters.
+# Upstream's original [A-Z0-9] rejected common lowercase SMS/email codes.
+patch(f"{clip}/ClipSensitivity.kt", 'private val BARE_CODE = Regex("""[A-Z0-9]{4,8}""")', 'private val BARE_CODE = Regex("""[A-Za-z0-9]{4,8}""")')
 # HBX Next deliberately favors OTP privacy over retaining ambiguous short IDs.
 # A standalone 4-8 character alphanumeric token containing a digit is treated
 # as sensitive even when the optional notification listener is unavailable.
@@ -581,6 +584,9 @@ test.write_text((Path(__file__).parent / test.name).read_text(encoding="utf-8"),
 clipboard_test = root / f"app/src/test/java/{base}/core/clipboard/HbxNextClipboardTest.kt"
 clipboard_test.parent.mkdir(parents=True, exist_ok=True)
 clipboard_test.write_text((Path(__file__).parent / clipboard_test.name).read_text(encoding="utf-8"), encoding="utf-8")
+patch(f"app/src/test/java/{base}/core/clipboard/HbxNextClipboardTest.kt",
+      '        assertTrue(ClipSensitivity.shouldProtectHistory("G4K7QP", detectionEnabled = true))',
+      '        assertTrue(ClipSensitivity.shouldProtectHistory("G4K7QP", detectionEnabled = true))\\n        assertTrue(ClipSensitivity.shouldProtectHistory("g4k7qp", detectionEnabled = true))\\n        assertTrue(ClipSensitivity.shouldProtectHistory("ab12cd", detectionEnabled = true))')
 editing_test = root / f"app/src/test/java/{base}/core/layout/HbxNextEditingTest.kt"
 editing_test.parent.mkdir(parents=True, exist_ok=True)
 editing_test.write_text((Path(__file__).parent / editing_test.name).read_text(encoding="utf-8"), encoding="utf-8")
