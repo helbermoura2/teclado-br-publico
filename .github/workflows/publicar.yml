@@ -29,10 +29,10 @@ jobs:
           import json,subprocess,re
           from pathlib import Path
           m=json.loads(Path('.github/release-signature.json').read_text())
-          assert m['packageName']=='br.com.tecladobr.heli.debug' and m['versionCode']==9023
-          assert m['versionName']=='0.9.2-beta.22-hbx'
+          assert m['packageName']=='br.com.tecladobr.heli.debug' and m['versionCode']==9024
+          assert m['versionName']=='0.9.2-beta.23-hbx'
           assert re.fullmatch(r'[0-9a-f]{40}',m['commit'])
-          assert re.fullmatch(r'build-0[.]9[.]2-beta[.]22-[0-9]+',m['candidateTag'])
+          assert re.fullmatch(r'build-0[.]9[.]2-beta[.]23-[0-9]+',m['candidateTag'])
           r=json.loads(subprocess.check_output(['gh','api','repos/helbermoura2/teclado-br-publico/actions/runs/'+str(int(m['runId']))]))
           # The reviewed beta20 source passed a full test build on the pinned QA run.
           # Do not allow arbitrary branch runs to be signed through this exception.
@@ -47,32 +47,34 @@ jobs:
           assert all(m.get(k)==v for k,v in original.items())
           PY
       - name: Reconstruir APK com assinatura pública
-        run: python3 heliboard/ci/apk_v2.py assemble candidate/unsigned.apk .github/release-signature.json candidate/teclado-br-heli-0.9.2-beta.22.apk
+        run: python3 heliboard/ci/apk_v2.py assemble candidate/unsigned.apk .github/release-signature.json candidate/teclado-br-heli-0.9.2-beta.23.apk
       - name: Verificação independente de assinatura e identidade Android
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 26 candidate/teclado-br-heli-0.9.2-beta.22.apk | tee candidate/signature-verification.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 26 candidate/teclado-br-heli-0.9.2-beta.23.apk | tee candidate/signature-verification.txt
           grep -F 'Signer #1 certificate SHA-256 digest: 7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d' candidate/signature-verification.txt
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 candidate/teclado-br-heli-0.9.2-beta.22.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging candidate/teclado-br-heli-0.9.2-beta.22.apk > candidate/badging.txt
-          grep -F "package: name='br.com.tecladobr.heli.debug' versionCode='9023' versionName='0.9.2-beta.22-hbx'" candidate/badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 candidate/teclado-br-heli-0.9.2-beta.23.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging candidate/teclado-br-heli-0.9.2-beta.23.apk > candidate/badging.txt
+          grep -F "package: name='br.com.tecladobr.heli.debug' versionCode='9024' versionName='0.9.2-beta.23-hbx'" candidate/badging.txt
           grep -F "sdkVersion:'26'" candidate/badging.txt
       - name: Preparar metadados de atualização
         run: |
           python3 - <<'PY'
           import json,hashlib
           from pathlib import Path
-          p=Path('candidate/teclado-br-heli-0.9.2-beta.22.apk'); base='https://github.com/helbermoura2/teclado-br-publico/releases/'
-          m=dict(schema='teclado-br-updates-v1',enabled=True,packageName='br.com.tecladobr.heli.debug',versionCode=9023,versionName='0.9.2-beta.22-hbx',sha256=hashlib.sha256(p.read_bytes()).hexdigest(),signerSha256='7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d',sizeBytes=p.stat().st_size,apkUrl=base+'download/heli-0.9.2-beta.22/'+p.name,releaseUrl=base+'tag/heli-0.9.2-beta.22',notes='HBX Keyboard beta22: cascata nova com Groq primeiro, NVIDIA/OpenRouter em seguida, Gemini por último e modelo offline como reserva. Aviso claro se o modelo offline não abrir, voltando ao modelo anterior. Instala por cima da beta.21. Teste no aparelho pendente.')
+          p=Path('candidate/teclado-br-heli-0.9.2-beta.23.apk'); base='https://github.com/helbermoura2/teclado-br-publico/releases/'
+          m=dict(schema='teclado-br-updates-v1',enabled=True,packageName='br.com.tecladobr.heli.debug',versionCode=9024,versionName='0.9.2-beta.23-hbx',sha256=hashlib.sha256(p.read_bytes()).hexdigest(),signerSha256='7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d',sizeBytes=p.stat().st_size,apkUrl=base+'download/heli-0.9.2-beta.23/'+p.name,releaseUrl=base+'tag/heli-0.9.2-beta.23',notes='HBX Keyboard beta.23: ditado por voz offline com whisper.cpp. Toque no microfone, conceda a permissão, baixe o modelo de 60 MB uma vez e fale em português offline. Instala por cima da beta.22.')
           Path('candidate/teclado-br-update.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
-          files=[p,Path('candidate/teclado-br-heli-0.9.2-beta.22-fontes.tar.gz')]
+          files=[p,Path('candidate/teclado-br-heli-0.9.2-beta.23-fontes.tar.gz')]
           Path('candidate/SHA256SUMS').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in files))
           PY
           cat > candidate/notes.txt <<'NOTES'
-          **HBX Keyboard:** o aplicativo mantém a base HeliBoard e agora exibe o novo nome na seleção de teclado e o logo HBX no ícone normal e redondo. O pacote Android e a assinatura permanecem os mesmos da beta.21.
+          **HBX Keyboard:** o aplicativo mantém a base HeliBoard e agora exibe o novo nome na seleção de teclado e o logo HBX no ícone normal e redondo. O pacote Android e a assinatura permanecem os mesmos da beta.22.
 
           Três slots GGUF individuais com importação, ativação e exclusão sem apagar os demais; OpenRouter, Gemini e Groq preservados. A cascata nova é Groq primeiro, NVIDIA/OpenRouter em seguida, Gemini por último e GGUF offline como reserva. Se o modelo offline não abrir, o aplicativo mostra um aviso claro e volta ao modelo anterior. As chaves e configurações anteriores são mantidas. Área lateral da seta ampliada para 48dp. Símbolos mais claros nas paletas padrão, preservando cores personalizadas. Os cinco atalhos usam caixas de ícone e fundos circulares uniformes. Sem globo ou três pontinhos na barra; idiomas no toque longo do espaço. Preserva as funções de IA, prancheta e dicionário da beta.14.
 
-          Instale por cima da beta.21, sem desinstalar. Mesmo pacote e certificado, versão 9023.
+          Instale por cima da beta.22, sem desinstalar. Mesmo pacote e certificado, versão 9024.
+
+          Ditado por voz offline: toque no microfone, conceda a permissão de microfone, baixe o modelo de 60 MB uma vez e fale em português offline.
 
           Verificações: testes JVM, compilação Android, alinhamento e assinatura verificada pelo apksigner. Barra e digitação rápida verificadas em emulador Android 15 usando campos de mensagem, um perfil com o ajuste do Instagram e um campo multilinha. Isso não representa testes dentro dos aplicativos WhatsApp, Instagram ou ChatGPT reais. Teste no Nothing Phone ainda pendente.
           NOTES
@@ -82,7 +84,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           commit=$(python3 -c 'import json;print(json.load(open(".github/release-signature.json"))["commit"])')
-          gh release create heli-0.9.2-beta.22 --target main --title 'HBX Keyboard 0.9.2-beta.22 — cascata Groq primeiro' --notes-file candidate/notes.txt candidate/teclado-br-heli-0.9.2-beta.22.apk candidate/teclado-br-heli-0.9.2-beta.22-fontes.tar.gz candidate/teclado-br-update.json candidate/SHA256SUMS candidate/signature-verification.txt candidate/badging.txt candidate/toolbar-test.txt candidate/typing-test.txt
+          gh release create heli-0.9.2-beta.23 --target main --title 'HBX Keyboard 0.9.2-beta.23 — ditado por voz offline' --notes-file candidate/notes.txt candidate/teclado-br-heli-0.9.2-beta.23.apk candidate/teclado-br-heli-0.9.2-beta.23-fontes.tar.gz candidate/teclado-br-update.json candidate/SHA256SUMS candidate/signature-verification.txt candidate/badging.txt candidate/toolbar-test.txt candidate/typing-test.txt
       - name: Atualizar manifesto público
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,7 +94,7 @@ jobs:
           import subprocess,json,base64
           from pathlib import Path
           endpoint='repos/helbermoura2/teclado-br-publico/contents/update.json'
-          payload=dict(message='Publicar manifesto da atualização beta.22',content=base64.b64encode(Path('candidate/teclado-br-update.json').read_bytes()).decode(),branch='main')
+          payload=dict(message='Publicar manifesto da atualização beta.23',content=base64.b64encode(Path('candidate/teclado-br-update.json').read_bytes()).decode(),branch='main')
           existing=subprocess.run(['gh','api',endpoint],capture_output=True,text=True)
           if existing.returncode==0:payload['sha']=json.loads(existing.stdout)['sha']
           subprocess.run(['gh','api','--method','PUT',endpoint,'--input','-'],input=json.dumps(payload),text=True,check=True,stdout=subprocess.DEVNULL)
