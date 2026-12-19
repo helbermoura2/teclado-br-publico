@@ -51,7 +51,7 @@ jobs:
       - name: Verificação independente de assinatura e identidade Android
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 26 candidate/teclado-br-heli-0.9.2-beta.21.apk | tee candidate/signature-verification.txt
-          grep -F 'Signer #1 certificate SHA-256 digest: b758875ca8380d3b2ba0aa7b2b34a17f785aac3d0c4d1874674266a8877e9d45' candidate/signature-verification.txt
+          grep -F 'Signer #1 certificate SHA-256 digest: 7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d' candidate/signature-verification.txt
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 candidate/teclado-br-heli-0.9.2-beta.21.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging candidate/teclado-br-heli-0.9.2-beta.21.apk > candidate/badging.txt
           grep -F "package: name='br.com.tecladobr.heli.debug' versionCode='9022' versionName='0.9.2-beta.21-hbx'" candidate/badging.txt
@@ -62,17 +62,17 @@ jobs:
           import json,hashlib
           from pathlib import Path
           p=Path('candidate/teclado-br-heli-0.9.2-beta.21.apk'); base='https://github.com/helbermoura2/teclado-br-publico/releases/'
-          m=dict(schema='teclado-br-updates-v1',enabled=True,packageName='br.com.tecladobr.heli.debug',versionCode=9022,versionName='0.9.2-beta.21-hbx',sha256=hashlib.sha256(p.read_bytes()).hexdigest(),signerSha256='b758875ca8380d3b2ba0aa7b2b34a17f785aac3d0c4d1874674266a8877e9d45',sizeBytes=p.stat().st_size,apkUrl=base+'download/heli-0.9.2-beta.21/'+p.name,releaseUrl=base+'tag/heli-0.9.2-beta.21',notes='HBX Keyboard beta21: três slots GGUF (Gemma atual, Qwen 3.5 2B e Gemma E4B), ativação e remoção separadas. OpenRouter, Gemini, Groq e dados preservados. Instale por cima da versão atual. Teste no aparelho pendente.')
+          m=dict(schema='teclado-br-updates-v1',enabled=True,packageName='br.com.tecladobr.heli.debug',versionCode=9022,versionName='0.9.2-beta.21-hbx',sha256=hashlib.sha256(p.read_bytes()).hexdigest(),signerSha256='7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d',sizeBytes=p.stat().st_size,apkUrl=base+'download/heli-0.9.2-beta.21/'+p.name,releaseUrl=base+'tag/heli-0.9.2-beta.21',notes='HBX Keyboard beta21: três slots GGUF (Gemma atual, Qwen 3.5 2B e Gemma E4B), ativação e remoção separadas. OpenRouter, Gemini, Groq e dados preservados. A assinatura mudou: exporte o dicionário e desinstale a beta.20 antes de instalar a beta.21. Teste no aparelho pendente.')
           Path('candidate/teclado-br-update.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
           files=[p,Path('candidate/teclado-br-heli-0.9.2-beta.21-fontes.tar.gz')]
           Path('candidate/SHA256SUMS').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in files))
           PY
           cat > candidate/notes.txt <<'NOTES'
-          **HBX Keyboard:** o aplicativo mantém a base HeliBoard e agora exibe o novo nome na seleção de teclado e o logo HBX no ícone normal e redondo. O pacote Android e a assinatura de atualização permanecem os mesmos.
+          **HBX Keyboard:** o aplicativo mantém a base HeliBoard e agora exibe o novo nome na seleção de teclado e o logo HBX no ícone normal e redondo. O pacote Android permanece o mesmo, mas a assinatura mudou nesta versão.
 
           Três slots GGUF individuais com importação, ativação e exclusão sem apagar os demais; OpenRouter, Gemini e Groq preservados. A ordem automática é Gemini 3.8, Gemini 3.6, OpenRouter, Groq e GGUF offline. As chaves e configurações anteriores são mantidas. Área lateral da seta ampliada para 48dp. Símbolos mais claros nas paletas padrão, preservando cores personalizadas. Os cinco atalhos usam caixas de ícone e fundos circulares uniformes. Sem globo ou três pontinhos na barra; idiomas no toque longo do espaço. Preserva as funções de IA, prancheta e dicionário da beta.14.
 
-          Instale por cima da versão atual, sem desinstalar. Mesmo pacote e certificado, versão 9022.
+          **Atenção — a assinatura mudou:** antes de instalar a beta.21, exporte o dicionário na beta.20 e desinstale a beta.20; só depois instale a beta.21 (versão 9022). Não é possível instalar por cima da beta.20.
 
           Verificações: testes JVM, compilação Android, alinhamento e assinatura verificada pelo apksigner. Barra e digitação rápida verificadas em emulador Android 15 usando campos de mensagem, um perfil com o ajuste do Instagram e um campo multilinha. Isso não representa testes dentro dos aplicativos WhatsApp, Instagram ou ChatGPT reais. Teste no Nothing Phone ainda pendente.
           NOTES
