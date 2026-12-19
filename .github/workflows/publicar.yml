@@ -62,7 +62,7 @@ jobs:
           import json,hashlib
           from pathlib import Path
           p=Path('candidate/teclado-br-heli-0.9.2-beta.24.apk'); base='https://github.com/helbermoura2/teclado-br-publico/releases/'
-          m=dict(schema='teclado-br-updates-v1',enabled=True,packageName='br.com.tecladobr.heli.debug',versionCode=9025,versionName='0.9.2-beta.24-hbx',sha256=hashlib.sha256(p.read_bytes()).hexdigest(),signerSha256='7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d',sizeBytes=p.stat().st_size,apkUrl=base+'download/heli-0.9.2-beta.24/'+p.name,releaseUrl=base+'tag/heli-0.9.2-beta.24',notes='HBX Keyboard beta.24: atalhos de texto estilo Samsung (20 padrão, adicionar/editar/excluir, ativar/desativar). Ditado por voz offline com whisper.cpp preservado. Instala por cima da beta.23.')
+          m=dict(schema='teclado-br-updates-v1',enabled=True,packageName='br.com.tecladobr.heli.debug',versionCode=9025,versionName='0.9.2-beta.24-hbx',sha256=hashlib.sha256(p.read_bytes()).hexdigest(),signerSha256='7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d',sizeBytes=p.stat().st_size,apkUrl=base+'download/heli-0.9.2-beta.24/'+p.name,releaseUrl=base+'tag/heli-0.9.2-beta.24',notes='HBX Keyboard beta.24: atalhos de texto estilo Samsung: cadastre uma palavrinha e uma frase; ao digitar a palavrinha e espaço/pontuação, vira a frase inteira. Ditado por voz offline com whisper.cpp preservado. Instala por cima da beta.23.')
           Path('candidate/teclado-br-update.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
           files=[p,Path('candidate/teclado-br-heli-0.9.2-beta.24-fontes.tar.gz')]
           Path('candidate/SHA256SUMS').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in files))
@@ -74,7 +74,7 @@ jobs:
 
           Instale por cima da beta.23, sem desinstalar. Mesmo pacote e certificado, versão 9025.
 
-          Atalhos de texto estilo Samsung: configure em Configurações, digite o atalho e toque na sugestão para expandir; 20 atalhos padrão, com adicionar, editar, excluir, ativar e desativar. Ditado por voz offline preservado: toque no microfone, conceda a permissão de microfone, baixe o modelo de 60 MB uma vez e fale em português offline.
+          Atalhos de texto estilo Samsung: cadastre uma palavrinha e uma frase em Configurações de escrita > Atalhos de texto (adicionar, editar, apagar, listar); ao digitar a palavrinha e espaço/pontuação, vira a frase inteira. Ditado por voz offline preservado: toque no microfone, conceda a permissão de microfone, baixe o modelo de 60 MB uma vez e fale em português offline.
 
           Verificações: testes JVM, compilação Android, alinhamento e assinatura verificada pelo apksigner. Barra e digitação rápida verificadas em emulador Android 15 usando campos de mensagem, um perfil com o ajuste do Instagram e um campo multilinha. Isso não representa testes dentro dos aplicativos WhatsApp, Instagram ou ChatGPT reais. Teste no Nothing Phone ainda pendente.
           NOTES
