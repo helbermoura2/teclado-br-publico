@@ -11,7 +11,7 @@ here = Path(__file__).resolve().parent
 root = Path(sys.argv[1]).resolve()
 lock = json.loads((here / 'upstream.json').read_text())
 from patches import PatchContext
-from patches import suggestions, typing, assistant, visual, toolbar, translation
+from patches import suggestions, typing, assistant, visual, toolbar, translation, dictation
 context = PatchContext(root, here)
 replace = context.replace
 if (root/'.git').exists():
@@ -21,9 +21,9 @@ if (root/'.git').exists():
         raise RuntimeError('Prepare requires the pinned upstream commit from upstream.json')
 
 replace('app/build.gradle.kts', 'applicationId = "helium314.keyboard"', 'applicationId = "br.com.tecladobr.heli"')
-replace('app/build.gradle.kts', 'versionCode = 3603', 'versionCode = 9023')
+replace('app/build.gradle.kts', 'versionCode = 3603', 'versionCode = 9024')
 replace('app/build.gradle.kts', 'android {', 'android {\n    signingConfigs.getByName("debug") {\n        storeFile = File(System.getenv("HOME") ?: System.getProperty("user.home"), ".android/debug.keystore")\n        storePassword = "android"\n        keyAlias = "androiddebugkey"\n        keyPassword = "android"\n    }')
-replace('app/build.gradle.kts', 'versionName = "3.6"', 'versionName = "0.9.2-beta.22-hbx"')
+replace('app/build.gradle.kts', 'versionName = "3.6"', 'versionName = "0.9.2-beta.23-hbx"')
 # Robolectric 4.14.1 uses its own MavenArtifactFetcher at unit-test runtime,
 # independent of Gradle's repositories. repo1.maven.org can intermittently
 # reject Android SDK jars, causing many unrelated JVM tests to fail together.
@@ -118,7 +118,7 @@ manifest.write_text('''<manifest xmlns:android="http://schemas.android.com/apk/r
 shutil.copyfile(here/'README.md', root/'TECLADO-BR.md')
 shutil.copyfile(here/'upstream.json', root/'TECLADO-BR-UPSTREAM.json')
 
-for module in (suggestions, typing, assistant, visual, toolbar, translation):
+for module in (suggestions, typing, assistant, visual, toolbar, translation, dictation):
     module.apply(context)
 # Native/JVM assertions for the new writing actions ship with the prepared source.
 ai_tests = root/'app/src/test/java/helium314/keyboard/latin/ai'
@@ -131,6 +131,7 @@ shutil.copyfile(here/'tests/GeminiShortRequestTest.java', ai_tests/'GeminiShortR
 shutil.copyfile(here/'tests/OpenRouterPolicyTest.java', ai_tests/'OpenRouterPolicyTest.java')
 shutil.copyfile(here/'tests/NvidiaPolicyTest.java', ai_tests/'NvidiaPolicyTest.java')
 shutil.copyfile(here/'tests/OfflineSlotsPolicyTest.java', ai_tests/'OfflineSlotsPolicyTest.java')
+shutil.copyfile(here/'tests/DictationTextTest.java', ai_tests/'DictationTextTest.java')
 latin_tests = root/'app/src/test/java/helium314/keyboard/latin'
 latin_tests.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(here/'tests/NeighborCorrectionsTest.java', latin_tests/'NeighborCorrectionsTest.java')
