@@ -317,6 +317,7 @@ public final class ModelSettingsActivity extends Activity {
             startActivity(new Intent(this,UpdateActivity.class)));
         button("Aparência do teclado",null,()->startActivity(new Intent(this,AppearanceActivity.class)));
         button("Dicionário pessoal e backup",null,()->startActivity(new Intent(this,DictionaryActivity.class)));
+        button("Atalhos de texto",null,()->startActivity(new Intent(this,ShortcutsActivity.class)));
         button("Voltar ao aplicativo",null,this::finish);
         controls(false);
     }

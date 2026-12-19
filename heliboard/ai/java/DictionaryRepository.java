@@ -59,12 +59,15 @@ public final class DictionaryRepository {
         for(int i=0;i<rows.length();i++) {
             JSONObject row=rows.getJSONObject(i);
             String word=row.getString("word"),locale=row.isNull("locale")?null:row.getString("locale"),shortcut=row.isNull("shortcut")?null:row.getString("shortcut");
-            if(word.trim().isEmpty()||word.codePointCount(0,word.length())>=48||word.codePoints().anyMatch(Character::isISOControl)||locale!=null&&(locale.length()>40||!locale.matches("[A-Za-z0-9_-]+"))||shortcut!=null&&(shortcut.length()>48||shortcut.codePoints().anyMatch(Character::isISOControl)))throw new IOException("O arquivo contém uma entrada inválida.");
+            // Shortcut entries carry a whole phrase in "word"; plain words stay short.
+            int wordLimit=shortcut!=null&&!shortcut.trim().isEmpty()?TextShortcuts.MAX_PHRASE_LENGTH:48;
+            if(word.trim().isEmpty()||word.codePointCount(0,word.length())>wordLimit||word.codePoints().anyMatch(c->Character.isISOControl(c)&&c!='\n')||locale!=null&&(locale.length()>40||!locale.matches("[A-Za-z0-9_-]+"))||shortcut!=null&&TextShortcuts.normalizeShortcut(shortcut)==null)throw new IOException("O arquivo contém uma entrada inválida.");
             String identity=word+"\u0000"+locale+"\u0000"+shortcut;
             if(seen.add(identity))valid.add(new Word(0,word,locale,shortcut,Math.max(1,Math.min(255,row.optInt("frequency",250)))));
         }
         // Validate everything before changing the provider; import merges and never clears other entries.
         for(Word word:valid)save(c,word.text,word.frequency,word.shortcut,word.locale);
+        TextShortcuts.invalidate();
         return valid.size();
     }
 }
