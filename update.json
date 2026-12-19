@@ -2,12 +2,12 @@
   "schema": "teclado-br-updates-v1",
   "enabled": true,
   "packageName": "br.com.tecladobr.heli.debug",
-  "versionCode": 9023,
-  "versionName": "0.9.2-beta.22-hbx",
-  "sha256": "d4436efe2dbf3a5188b902117ae6f39bcda6a1968313b1bcb1c273629065af01",
+  "versionCode": 9024,
+  "versionName": "0.9.2-beta.23-hbx",
+  "sha256": "926b3ef933d486f42de6fccda2300c953e3fcd088ed773a5395e95b264f32a47",
   "signerSha256": "7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d",
-  "sizeBytes": 26647683,
-  "apkUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.22/teclado-br-heli-0.9.2-beta.22.apk",
-  "releaseUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/tag/heli-0.9.2-beta.22",
-  "notes": "HBX Keyboard beta22: cascata nova com Groq primeiro, NVIDIA/OpenRouter em seguida, Gemini por último e modelo offline como reserva. Aviso claro se o modelo offline não abrir, voltando ao modelo anterior. Instala por cima da beta.21. Teste no aparelho pendente."
+  "sizeBytes": 29163187,
+  "apkUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.23/teclado-br-heli-0.9.2-beta.23.apk",
+  "releaseUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/tag/heli-0.9.2-beta.23",
+  "notes": "HBX Keyboard beta.23: ditado por voz offline com whisper.cpp. Toque no microfone, conceda a permissão, baixe o modelo de 60 MB uma vez e fale em português offline. Instala por cima da beta.22."
 }
