@@ -11,15 +11,17 @@ import javax.crypto.spec.GCMParameterSpec;
 import java.nio.charset.StandardCharsets;
 /** The API key is never stored in preferences, backups or source code. */
 public final class SecretStore {
-    private static final String GROQ="groq",GEMINI="gemini",OPENROUTER="openrouter";
+    private static final String GROQ="groq",GEMINI="gemini",OPENROUTER="openrouter",NVIDIA="nvidia";
     private static AtomicFile file(Context c,String provider) {
         String name=GEMINI.equals(provider)?"gemini-key.enc":
-            OPENROUTER.equals(provider)?"openrouter-key.enc":"groq-key.enc";
+            OPENROUTER.equals(provider)?"openrouter-key.enc":
+            NVIDIA.equals(provider)?"nvidia-key.enc":"groq-key.enc";
         return new AtomicFile(new File(c.getNoBackupFilesDir(),name));
     }
     private static javax.crypto.SecretKey key(String provider)throws Exception {
         String alias=GEMINI.equals(provider)?"tecladobr.gemini.v1":
-            OPENROUTER.equals(provider)?"tecladobr.openrouter.v1":"tecladobr.groq.v1";
+            OPENROUTER.equals(provider)?"tecladobr.openrouter.v1":
+            NVIDIA.equals(provider)?"tecladobr.nvidia.v1":"tecladobr.groq.v1";
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
         if(!ks.containsAlias(alias)) {
@@ -29,8 +31,7 @@ public final class SecretStore {
         }
         return (javax.crypto.SecretKey)ks.getKey(alias,null);
     }
-    // Provider secrets are independent. Old Groq credentials remain encrypted
-    // on-device but Groq is never called by the new routing configuration.
+    // Provider secrets are independent. Provider credentials remain independent and encrypted on-device.
     public static boolean hasOpenRouterKey(Context c) {
         return file(c,OPENROUTER).getBaseFile().isFile();
     }
@@ -43,6 +44,10 @@ public final class SecretStore {
     public static synchronized void removeOpenRouter(Context c) {
         file(c,OPENROUTER).delete();
     }
+    public static boolean hasNvidiaKey(Context c) {return file(c,NVIDIA).getBaseFile().isFile();}
+    public static synchronized void saveNvidia(Context c,String value)throws Exception {saveFor(c,NVIDIA,value);}
+    static synchronized String readNvidia(Context c)throws Exception {return readFor(c,NVIDIA);}
+    public static synchronized void removeNvidia(Context c) {file(c,NVIDIA).delete();}
     // Groq methods remain compatible with existing encrypted credentials and tests.
     public static boolean hasGeminiKey(Context c) {return file(c,GEMINI).getBaseFile().isFile();}
     public static synchronized void saveGemini(Context c,String value)throws Exception {saveFor(c,GEMINI,value);}

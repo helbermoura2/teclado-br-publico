@@ -113,7 +113,7 @@ public final class WritingPanel {
     private String prompt="",answer="",task="",style="",composerTone="Padrão";
     private String clipboardSource;
     private boolean fromClipboard,homeScroll;
-    private boolean closed,busy,bound,applied,replaceAllowed;
+    private boolean closed,busy,bound,applied,replaceAllowed,offlineAttempt;
     private int safeBottom,request;
     private TextSnapshot snapshot;
     private Messenger remote;
@@ -134,7 +134,17 @@ public final class WritingPanel {
         }
         @Override public void onServiceDisconnected(ComponentName n) {
             remote=null;
-            if(!closed&&busy)failed("O processamento foi interrompido. Tente novamente.");
+            if(!closed&&busy) {
+                if(offlineAttempt) {
+                    String failedModel=ModelStore.label(ModelStore.selected(c));
+                    String restored=ModelStore.restoreAfterFailure(c);
+                    failed("Este modelo não abre neste aparelho: "+failedModel+
+                        (restored==null?". Escolha outro modelo offline nas configurações.":
+                        ". Voltei para "+ModelStore.label(restored)+". Tente novamente."));
+                }
+                else failed("O processamento foi interrompido. Tente novamente.");
+                offlineAttempt=false;
+            }
         }
     };
     private WritingPanel(LatinIME service,FrameLayout root) {
@@ -386,7 +396,7 @@ public final class WritingPanel {
             AiPreferences.OFFLINE,AiPreferences.AUTO,AiPreferences.ONLINE
         };
         String[] names= {
-            "Offline · só no aparelho","Automático · Gemini → OpenRouter → Groq → GGUF","Online · Gemini → OpenRouter → Groq"
+            "Offline · só no aparelho","Automático · Groq → NVIDIA/OpenRouter → Gemini → GGUF","Online · Groq → NVIDIA/OpenRouter → Gemini"
         };
         for(int i=0;i<modes.length;i++) {
             final String mode=modes[i];
@@ -481,7 +491,7 @@ public final class WritingPanel {
         }
         if(!AiPreferences.canStart(ime)) {
             screen(value,false);
-            notice("Configure Gemini, OpenRouter, Groq ou importe um modelo offline na engrenagem.");
+            notice("Configure Groq, NVIDIA, OpenRouter, Gemini ou importe um modelo offline na engrenagem.");
             return;
         }
         if(!task.equals("Compositor")&&!fromClipboard)snapshot.highlight(ime);
@@ -489,6 +499,7 @@ public final class WritingPanel {
         lastBackend="";
         showChanges=false;
         busy=true;
+        offlineAttempt=AiPreferences.OFFLINE.equals(AiPreferences.mode(ime));
         screen(value,false);
         renderResult();
         generate();
@@ -584,6 +595,8 @@ public final class WritingPanel {
                     // ResultReceiver callbacks may already be queued after a final response.
                     // A late "Processando no aparelho…" must not overwrite a completed
                     // result; completion enables edit/copy/replace and owns the final status.
+                    if(value.contains("aparelho")||value.contains("Offline"))
+                        offlineAttempt=true;
                     if(busy&&status!=null)status.setText(value);
                 }
                 else if(code==2) {

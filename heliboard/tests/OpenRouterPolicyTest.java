@@ -9,6 +9,7 @@ public final class OpenRouterPolicyTest {
     @Test public void acceptsOnlyKnownFreeRoutingAndQwen() {
         new OpenRouterClient("fake-test-key",OpenRouterClient.FREE,()->false);
         new OpenRouterClient("fake-test-key",OpenRouterClient.QWEN,()->false);
+        new OpenRouterClient("fake-test-key",OpenRouterClient.NEMOTRON,()->false);
         boolean rejected=false;
         try {new OpenRouterClient("fake","charged/model",()->false);}
         catch(IllegalArgumentException e){rejected=true;}

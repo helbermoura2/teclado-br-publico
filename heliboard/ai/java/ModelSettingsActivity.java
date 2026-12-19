@@ -13,11 +13,11 @@ import java.util.concurrent.*;
 public final class ModelSettingsActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private volatile boolean cancelled;
-    private boolean busy,measuring,bound;
+    private boolean busy,measuring,bound,offlineAttempt;
     private LinearLayout root;
-    private TextView description,status,keyState,routerKeyState,geminiKeyState,geminiTestState,metrics;
-    private Button activateOffline,add,remove,cancel,save,geminiSave,groqSave,routerSave,routerModelSave,routerTest,geminiTest,geminiProbe,geminiModelSave,measure,cancelMeasure;
-    private EditText key,routerKey,geminiKey;
+    private TextView description,status,keyState,routerKeyState,nvidiaKeyState,geminiKeyState,geminiTestState,metrics;
+    private Button activateOffline,add,remove,cancel,save,geminiSave,groqSave,routerSave,routerModelSave,routerTest,nvidiaSave,nvidiaTest,geminiTest,geminiProbe,geminiModelSave,measure,cancelMeasure;
+    private EditText key,routerKey,nvidiaKey,geminiKey;
     private Spinner geminiModelSelector,routerModelSelector,offlineSelector;
     private RadioGroup modes;
     private Messenger engine;
@@ -55,10 +55,10 @@ public final class ModelSettingsActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
         label("Assistente · configurações",24);
-        label("Somente tarefas iniciadas por você enviam texto à IA. Ordem online fixa: Gemini 3.8 → Gemini 3.6 → OpenRouter → Groq. No modo Automático, o Gemma local é o último recurso. Digitação comum nunca envia texto.",14);
+        label("Somente tarefas iniciadas por você enviam texto à IA. Ordem online fixa: Groq → NVIDIA/OpenRouter → Gemini por último. No modo Automático, o Gemma local é o último recurso. Digitação comum nunca envia texto.",14);
         modes=new RadioGroup(this);
         String[] names= {
-            "Offline · somente no aparelho","Automático · 3.8 → 3.6 → OpenRouter → Groq → aparelho","Online · 3.8 → 3.6 → OpenRouter → Groq"
+            "Offline · somente no aparelho","Automático · Groq → NVIDIA/OpenRouter → Gemini → aparelho","Online · Groq → NVIDIA/OpenRouter → Gemini"
         };
         String[] values= {
             AiPreferences.OFFLINE,AiPreferences.AUTO,AiPreferences.ONLINE
@@ -76,7 +76,7 @@ public final class ModelSettingsActivity extends Activity {
         }
         root.addView(modes);
         save=button("Salvar modo de IA","ai_save_settings",this::saveMode);
-        label("Gemini 3.8 → 3.6 · ordem automática",20);
+        label("Gemini 3.8 → 3.6 · último recurso online",20);
         label("Você já pode usar sua própria chave do Google AI Studio. Não cole aqui no GitHub ou no chat. A chave é cifrada no aparelho e não entra no APK. Os textos enviados usam a política da sua conta Google; contas pagas podem ter custos.",14);
         geminiKeyState=label(SecretStore.hasGeminiKey(this)?"Chave Gemini protegida já cadastrada.":"Nenhuma chave Gemini cadastrada.",14);
         geminiKeyState.setContentDescription("ai_gemini_key_state");
@@ -127,11 +127,11 @@ public final class ModelSettingsActivity extends Activity {
             geminiKey.setText("");
             geminiKeyState.setText("Chave Gemini removida.");
             ensureUsableMode();
-            status.setText("Chave Gemini removida. As chaves OpenRouter e Groq e o modelo offline foram mantidos.");
+            status.setText("Chave Gemini removida. As outras chaves e o modelo offline foram mantidos.");
         });
 
-        label("OpenRouter · segunda IA online",20);
-        label("Gratuito com limites de uso. No roteamento openrouter/free, o texto pode ser processado por provedores diferentes. Selecione Qwen3 32B quando disponível. O envio só ocorre quando você aciona a IA. Groq permanece como última reserva online e sua chave continua armazenada.",14);
+        label("OpenRouter · reserva online",20);
+        label("Gratuito com limites de uso. No roteamento openrouter/free, o texto pode ser processado por provedores diferentes. Selecione Nemotron ou Qwen3 32B quando disponível. O envio só ocorre quando você aciona a IA.",14);
         routerKeyState=label(SecretStore.hasOpenRouterKey(this)?
             "Chave OpenRouter protegida já cadastrada.":
             "Nenhuma chave OpenRouter cadastrada.",14);
@@ -149,13 +149,15 @@ public final class ModelSettingsActivity extends Activity {
         label("Modelo OpenRouter para revisão e teste",16);
         routerModelSelector=new Spinner(this);
         String[] routerChoices={"Roteamento gratuito (openrouter/free)",
-            "Qwen3 32B gratuito (se disponível)"};
+            "Qwen3 32B gratuito (se disponível)",
+            "Nemotron 3 Ultra gratuito (se disponível)"};
         ArrayAdapter<String> routerAdapter=new ArrayAdapter<>(this,
             android.R.layout.simple_spinner_item,routerChoices);
         routerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         routerModelSelector.setAdapter(routerAdapter);
         routerModelSelector.setSelection(OpenRouterClient.QWEN.equals(
-            AiPreferences.openRouterModel(this))?1:0);
+            AiPreferences.openRouterModel(this))?1:
+            OpenRouterClient.NEMOTRON.equals(AiPreferences.openRouterModel(this))?2:0);
         root.addView(routerModelSelector,new LinearLayout.LayoutParams(-1,dp(48)));
         routerModelSave=button("Salvar modelo OpenRouter","ai_save_openrouter_model",
             this::saveOpenRouterModel);
@@ -170,8 +172,8 @@ public final class ModelSettingsActivity extends Activity {
             ensureUsableMode();
             status.setText("OpenRouter removido. Chave Gemini, Groq e GGUF preservados.");
         });
-        label("Groq · última reserva online",20);
-        label("Opcional. Groq só é tentada quando Gemini e OpenRouter não concluem. Se Groq também falhar, o modo Automático usa o Gemma offline. Serviços online podem ter cotas e custos.",14);
+        label("Groq · primeira IA online",20);
+        label("Groq é tentada primeiro: foi a mais rápida nas medições no Nothing Phone (1). Se ela falhar, entram NVIDIA/OpenRouter e, por último, Gemini. Serviços online podem ter cotas e custos.",14);
         keyState=label(SecretStore.hasKey(this)?"Chave Groq protegida já cadastrada.":"Nenhuma chave Groq cadastrada.",14);
         keyState.setContentDescription("ai_key_state");
         key=new EditText(this);
@@ -191,7 +193,34 @@ public final class ModelSettingsActivity extends Activity {
             key.setText("");
             keyState.setText("Chave Groq removida.");
             ensureUsableMode();
-            status.setText("Chave Groq removida. As chaves Gemini e OpenRouter e o modelo offline foram mantidos.");
+            status.setText("Chave Groq removida. As outras chaves e o modelo offline foram mantidos.");
+        });
+        label("NVIDIA · reserva online",20);
+        label("Modelo Nemotron rápido para correção em português. Crie a chave em build.nvidia.com; ela fica cifrada no aparelho. O envio só ocorre quando você aciona a IA.",14);
+        nvidiaKeyState=label(SecretStore.hasNvidiaKey(this)?
+            "Chave NVIDIA protegida já cadastrada.":
+            "Nenhuma chave NVIDIA cadastrada.",14);
+        nvidiaKeyState.setContentDescription("ai_nvidia_key_state");
+        nvidiaKey=new EditText(this);
+        nvidiaKey.setSingleLine(true);
+        nvidiaKey.setTextColor(Color.WHITE);
+        nvidiaKey.setHintTextColor(Color.LTGRAY);
+        nvidiaKey.setHint("Cole sua chave da NVIDIA");
+        nvidiaKey.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        nvidiaKey.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        nvidiaKey.setContentDescription("ai_nvidia_key");
+        root.addView(nvidiaKey);
+        nvidiaSave=button("Salvar chave NVIDIA","ai_save_nvidia_key",this::saveNvidiaKey);
+        nvidiaTest=button("Testar conexão NVIDIA","ai_test_nvidia",this::testNvidia);
+        button("Criar minha chave NVIDIA",null,
+            ()->open("https://build.nvidia.com/"));
+        button("Remover só a chave NVIDIA","ai_remove_nvidia_key",()-> {
+            stopMeasurement();
+            SecretStore.removeNvidia(this);
+            nvidiaKey.setText("");
+            nvidiaKeyState.setText("Chave NVIDIA removida.");
+            ensureUsableMode();
+            status.setText("Chave NVIDIA removida. As outras chaves e o GGUF foram preservados.");
         });
         label("IA offline · comparar 3 modelos GGUF",20);
         label("O Gemma atual é preservado na posição 1. Importe Qwen na posição 2 e Gemma E4B na posição 3. Cada modelo pode ser ativado ou removido separadamente. A memória disponível e o espaço livre podem limitar a execução.",14);
@@ -293,7 +322,8 @@ public final class ModelSettingsActivity extends Activity {
     }
     private void ensureUsableMode() {
         if(AiPreferences.ONLINE.equals(AiPreferences.mode(this))&&
-            !SecretStore.hasGeminiKey(this)&&!SecretStore.hasOpenRouterKey(this)&&!SecretStore.hasKey(this)) {
+            !SecretStore.hasGeminiKey(this)&&!SecretStore.hasOpenRouterKey(this)&&
+            !SecretStore.hasNvidiaKey(this)&&!SecretStore.hasKey(this)) {
             AiPreferences.mode(this,AiPreferences.OFFLINE);
             for(int i=0;i<modes.getChildCount();i++) {
                 RadioButton r=(RadioButton)modes.getChildAt(i);
@@ -307,8 +337,9 @@ public final class ModelSettingsActivity extends Activity {
         if(checked==-1)return;
         String selected=(String)modes.findViewById(checked).getTag();
         if(AiPreferences.ONLINE.equals(selected)&&
-            !SecretStore.hasGeminiKey(this)&&!SecretStore.hasOpenRouterKey(this)&&!SecretStore.hasKey(this)) {
-            status.setText("Cadastre e salve sua chave Gemini, OpenRouter ou Groq.");
+            !SecretStore.hasGeminiKey(this)&&!SecretStore.hasOpenRouterKey(this)&&
+            !SecretStore.hasNvidiaKey(this)&&!SecretStore.hasKey(this)) {
+            status.setText("Cadastre e salve sua chave Groq, NVIDIA, OpenRouter ou Gemini.");
             return;
         }
         save.setEnabled(false);
@@ -331,7 +362,7 @@ public final class ModelSettingsActivity extends Activity {
             GeminiClient.BACKUP_MODEL:GeminiClient.MODEL;
         if(AiPreferences.geminiModel(this,model))
             geminiTestState.setText("Modelo selecionado: "+model+
-                ". Esse ajuste vale apenas para testes. A revisão sempre tenta 3.8, 3.6, OpenRouter e Groq.");
+                ". Esse ajuste vale apenas para testes. A revisão tenta Groq, NVIDIA/OpenRouter e Gemini por último.");
         else geminiTestState.setText("Não foi possível salvar o modelo Gemini.");
     }
     private void testGemini() {
@@ -486,15 +517,16 @@ public final class ModelSettingsActivity extends Activity {
                 if(success) {
                     key.setText("");
                     keyState.setText("Chave Groq salva e protegida no aparelho.");
-                    status.setText("Groq configurada como reserva online.");
+                    status.setText("Groq configurada como primeira IA online.");
                 } else keyState.setText("Não foi possível salvar a chave Groq. Confira a chave e tente novamente.");
                 groqSave.setEnabled(true);
             });
         });
     }
     private String chosenRouterModel() {
-        return routerModelSelector.getSelectedItemPosition()==1?
-            OpenRouterClient.QWEN:OpenRouterClient.FREE;
+        int position=routerModelSelector.getSelectedItemPosition();
+        return position==1?OpenRouterClient.QWEN:
+            position==2?OpenRouterClient.NEMOTRON:OpenRouterClient.FREE;
     }
     private void saveOpenRouterModel() {
         if(busy||measuring)return;
@@ -523,7 +555,7 @@ public final class ModelSettingsActivity extends Activity {
                 routerKeyState.setText(stored?
                     "Chave OpenRouter salva e protegida no aparelho.":
                     "Não foi possível salvar a chave OpenRouter.");
-                if(stored)status.setText("OpenRouter pronto. Groq preservado para reserva seguinte.");
+                if(stored)status.setText("OpenRouter pronto como reserva online.");
                 routerSave.setEnabled(true);
             });
         });
@@ -551,7 +583,7 @@ public final class ModelSettingsActivity extends Activity {
                     ()->Thread.currentThread().isInterrupted())
                     .generate("Corrija apenas: Eu nao sei.",80,s->{});
                 output="OpenRouter respondeu: "+response.backend+
-                    ". Teste fictício concluído sem acionar Gemini ou Groq.";
+                    ". Teste fictício concluído sem acionar as outras IAs.";
             }
             catch(Exception e) {
                 output="OpenRouter não concluiu: "+OpenRouterClient.diagnostic(e)+
@@ -562,8 +594,66 @@ public final class ModelSettingsActivity extends Activity {
                 if(isDestroyed())return;
                 status.setText(info);
                 routerTest.setEnabled(!busy&&!measuring);
+        nvidiaSave.setEnabled(!busy&&!measuring);
+        nvidiaTest.setEnabled(!busy&&!measuring);
                 routerModelSave.setEnabled(!busy&&!measuring);
                 routerModelSelector.setEnabled(!busy&&!measuring);
+            });
+        });
+    }
+    private void saveNvidiaKey() {
+        if(busy||measuring)return;
+        String secret=nvidiaKey.getText().toString().trim();
+        if(secret.isEmpty()) {
+            nvidiaKeyState.setText("Cole sua chave NVIDIA antes de salvar.");
+            return;
+        }
+        nvidiaSave.setEnabled(false);
+        worker.execute(()-> {
+            boolean success=false;
+            try {
+                SecretStore.saveNvidia(this,secret);
+                success=secret.equals(SecretStore.readNvidia(this));
+            }catch(Exception ignored){}
+            final boolean stored=success;
+            runOnUiThread(()-> {
+                if(isDestroyed())return;
+                nvidiaKey.setText("");
+                nvidiaKeyState.setText(stored?
+                    "Chave NVIDIA salva e protegida no aparelho.":
+                    "Não foi possível salvar a chave NVIDIA.");
+                if(stored)status.setText("NVIDIA pronta como reserva online.");
+                nvidiaSave.setEnabled(true);
+            });
+        });
+    }
+    private void testNvidia() {
+        if(busy||measuring||!nvidiaTest.isEnabled())return;
+        if(!SecretStore.hasNvidiaKey(this)) {
+            status.setText("Salve a chave NVIDIA antes de testar.");
+            return;
+        }
+        nvidiaTest.setEnabled(false);
+        status.setText("Testando NVIDIA com frase fictícia…");
+        worker.execute(()-> {
+            String output;
+            try {
+                String secret=SecretStore.readNvidia(this);
+                InferenceResult response=new NvidiaClient(secret,
+                    ()->Thread.currentThread().isInterrupted())
+                    .generate("Corrija apenas: Eu nao sei.",80,s->{});
+                output="NVIDIA respondeu: "+response.backend+
+                    ". Teste fictício concluído sem acionar as outras IAs.";
+            }
+            catch(Exception e) {
+                output="NVIDIA não concluiu: "+NvidiaClient.diagnostic(e)+
+                    ". Nenhuma chave ou texto pessoal foi exibido.";
+            }
+            final String info=output;
+            runOnUiThread(()-> {
+                if(isDestroyed())return;
+                status.setText(info);
+                nvidiaTest.setEnabled(!busy&&!measuring);
             });
         });
     }
@@ -588,6 +678,8 @@ public final class ModelSettingsActivity extends Activity {
         groqSave.setEnabled(!busy&&!measuring);
         routerSave.setEnabled(!busy&&!measuring);
         routerTest.setEnabled(!busy&&!measuring);
+        nvidiaSave.setEnabled(!busy&&!measuring);
+        nvidiaTest.setEnabled(!busy&&!measuring);
         routerModelSave.setEnabled(!busy&&!measuring);
         routerModelSelector.setEnabled(!busy&&!measuring);
         geminiTest.setEnabled(!busy&&!measuring);
@@ -607,13 +699,26 @@ public final class ModelSettingsActivity extends Activity {
             if(measuring) {
                 measuring=false;
                 controls(busy);
-                status.setText("Medição interrompida.");
+                if(offlineAttempt) {
+                    String failed=ModelStore.label(ModelStore.selected(
+                        ModelSettingsActivity.this));
+                    String restored=ModelStore.restoreAfterFailure(
+                        ModelSettingsActivity.this);
+                    description.setText(ModelStore.description(
+                        ModelSettingsActivity.this));
+                    status.setText("Este modelo não abre neste aparelho: "+failed+
+                        (restored==null?". Escolha outro modelo offline.":
+                        ". Voltei para "+ModelStore.label(restored)+"."));
+                }
+                else status.setText("Medição interrompida.");
+                offlineAttempt=false;
             }
         }
     };
     private void startMeasurement() {
         if(busy||measuring)return;
         measuring=true;
+        offlineAttempt=AiPreferences.OFFLINE.equals(AiPreferences.mode(this));
         controls(false);
         status.setText("Preparando medição…");
         bound=bindService(new Intent(this,WritingEngineService.class),connection,BIND_AUTO_CREATE);
@@ -627,7 +732,12 @@ public final class ModelSettingsActivity extends Activity {
         ResultReceiver receiver=new ResultReceiver(new Handler(Looper.getMainLooper())) {
             protected void onReceiveResult(int code,Bundle data) {
                 if(!measuring||isDestroyed())return;
-                if(code==4)status.setText(data.getString("text"));
+                if(code==4) {
+                    String progress=data.getString("text");
+                    if(progress!=null&&(progress.contains("aparelho")||
+                        progress.contains("Offline")))offlineAttempt=true;
+                    status.setText(progress);
+                }
                 else if(code==2) {
                     MeasurementHistory.add(ModelSettingsActivity.this,data);
                     metrics.setText(MeasurementHistory.describe(ModelSettingsActivity.this));
