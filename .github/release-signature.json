@@ -3,7 +3,7 @@
   "unsignedSha256": "55aaad44d028c34c20438ca0406da0c42de2a5873fa6ac6dec8aa559ee07177b",
   "contentDigest": "e76bc92cf26bb7109032960f529a2bef318ee355229e0de2b02972bfee3782da",
   "commit": "d9aa3df69206a21494fb907265d4602682245609",
-  "runId": 50529592163,
+  "runId": "50529592163",
   "versionCode": 9022,
   "versionName": "0.9.2-beta.21-hbx",
   "packageName": "br.com.tecladobr.heli.debug",
