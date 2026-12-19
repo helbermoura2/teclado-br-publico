@@ -71,8 +71,12 @@ Java_helium314_keyboard_latin_ai_OfflineNative_generate(JNIEnv* env, jclass, jby
             tokens.insert(tokens.end(),next.begin(),next.end());
         }
         const int max_tokens=std::clamp(static_cast<int>(maximum),16,384);
-        if(tokens.empty() || tokens.size()+max_tokens>2048) throw std::runtime_error("Texto longo demais. Selecione um trecho menor e tente novamente.");
-        auto cp=llama_context_default_params(); cp.n_ctx=2048; cp.n_batch=128; cp.n_ubatch=128;
+        if(tokens.empty() || tokens.size()+max_tokens>1536) throw std::runtime_error("Texto longo demais. Selecione um trecho menor e tente novamente.");
+        auto cp=llama_context_default_params();
+        // Writing tasks are short. A smaller context/batch lowers KV-cache and
+        // compute-buffer memory on the Nothing Phone (1), where the larger
+        // GGUF slots died while loading; quality impact is negligible here.
+        cp.n_ctx=1536; cp.n_batch=64; cp.n_ubatch=64;
         cp.n_threads=4; cp.n_threads_batch=4;
         cp.abort_callback=[](void* ticket) { return cancel_epoch.load()!=*static_cast<std::uint64_t*>(ticket); };
         cp.abort_callback_data=&ticket;
@@ -90,7 +94,7 @@ Java_helium314_keyboard_latin_ai_OfflineNative_generate(JNIEnv* env, jclass, jby
             if(cancelled()) throw std::runtime_error("Cancelado");
             if(llama_process(ctx.get(),LLAMA_PROCESS_TYPE_DECODE,batch.get())!=0) throw std::runtime_error(cancelled()?"Cancelado":"Falha ao processar o modelo.");
         };
-        for(size_t i=0;i<tokens.size();i+=128) decode(tokens.data()+i,std::min<size_t>(128,tokens.size()-i),i,i+128>=tokens.size());
+        for(size_t i=0;i<tokens.size();i+=64) decode(tokens.data()+i,std::min<size_t>(64,tokens.size()-i),i,i+64>=tokens.size());
         std::unique_ptr<llama_sampler,decltype(&llama_sampler_free)> sampler(llama_sampler_init_greedy(),llama_sampler_free);
         const auto callback=env->GetMethodID(env->GetObjectClass(progress),"onProgress","([B)V");
         if(!callback) return nullptr;

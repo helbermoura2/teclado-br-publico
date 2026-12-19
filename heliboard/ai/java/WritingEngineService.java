@@ -11,6 +11,7 @@ public final class WritingEngineService extends Service {
     private volatile boolean busy,cancelled;
     private volatile GroqClient online;
     private volatile OpenRouterClient router;
+    private volatile NvidiaClient nvidia;
     private volatile GeminiClient gemini;
     private volatile OfflineEngine offline;
     private final Messenger messenger=new Messenger(new Handler(Looper.getMainLooper()) {
@@ -47,31 +48,52 @@ public final class WritingEngineService extends Service {
                 try {
                     boolean key=SecretStore.hasGeminiKey(WritingEngineService.this)||
                         SecretStore.hasOpenRouterKey(WritingEngineService.this)||
+                        SecretStore.hasNvidiaKey(WritingEngineService.this)||
                         SecretStore.hasKey(WritingEngineService.this);
                     final java.util.concurrent.atomic.AtomicReference<String> geminiIssue=
                         new java.util.concurrent.atomic.AtomicReference<>("");
                     final java.util.concurrent.atomic.AtomicReference<String> routerIssue=new java.util.concurrent.atomic.AtomicReference<>("");
+                    final java.util.concurrent.atomic.AtomicReference<String> groqIssue=new java.util.concurrent.atomic.AtomicReference<>("");
+                    final java.util.concurrent.atomic.AtomicReference<String> nvidiaIssue=new java.util.concurrent.atomic.AtomicReference<>("");
                     offline=new OfflineEngine(WritingEngineService.this,()->cancelled);
                     InferenceRouter.Backend remote=(p,n,partial)-> {
-                        if(SecretStore.hasGeminiKey(WritingEngineService.this)) {
+                        // Measured on the Nothing Phone (1): Groq is fastest;
+                        // Gemini timed out or returned 503, so it is last online.
+                        if(SecretStore.hasKey(WritingEngineService.this)) {
                             try {
-                                final String secret=SecretStore.readGemini(WritingEngineService.this);
-                                return GeminiCascade.run(
-                                    model -> {
-                                        gemini=new GeminiClient(model,secret,()->cancelled);
-                                        return gemini.generate(p,n,partial);
-                                    },
-                                    ()->cancelled,
-                                    progress->send(receiver,4,progress,null),
-                                    geminiIssue::set);
+                                String secret;
+                                try {secret=SecretStore.read(WritingEngineService.this);}
+                                catch(Exception e) {throw new GroqClient.Failure(401);}
+                                send(receiver,4,"Processando com Groq…",null);
+                                online=new GroqClient(secret,()->cancelled);
+                                return online.generate(p,n,partial);
                             }
                             catch(Exception error) {
                                 InferenceRouter.check(()->cancelled);
-                                if(!SecretStore.hasOpenRouterKey(WritingEngineService.this)&&
-                                    !SecretStore.hasKey(WritingEngineService.this))throw error;
-                                send(receiver,4,"Gemini 3.8 e 3.6 não concluíram. Tentando reserva online…",null);
+                                groqIssue.set(error instanceof GroqClient.Failure?
+                                    "HTTP "+((GroqClient.Failure)error).status:"falha de conexão");
+                                if(!SecretStore.hasNvidiaKey(WritingEngineService.this)&&
+                                    !SecretStore.hasOpenRouterKey(WritingEngineService.this)&&
+                                    !SecretStore.hasGeminiKey(WritingEngineService.this))throw error;
+                                send(receiver,4,"Groq não concluiu. Tentando NVIDIA/OpenRouter…",null);
                             }
-                            finally {gemini=null;}
+                            finally {online=null;}
+                        }
+                        if(SecretStore.hasNvidiaKey(WritingEngineService.this)) {
+                            try {
+                                String secret=SecretStore.readNvidia(WritingEngineService.this);
+                                send(receiver,4,"Processando com NVIDIA · "+NvidiaClient.MODEL+"…",null);
+                                nvidia=new NvidiaClient(secret,()->cancelled);
+                                return nvidia.generate(p,n,partial);
+                            }
+                            catch(Exception error) {
+                                InferenceRouter.check(()->cancelled);
+                                nvidiaIssue.set(NvidiaClient.diagnostic(error));
+                                if(!SecretStore.hasOpenRouterKey(WritingEngineService.this)&&
+                                    !SecretStore.hasGeminiKey(WritingEngineService.this))throw error;
+                                send(receiver,4,"NVIDIA falhou ("+nvidiaIssue.get()+"). Tentando reserva online…",null);
+                            }
+                            finally {nvidia=null;}
                         }
                         if(SecretStore.hasOpenRouterKey(WritingEngineService.this)) {
                             try {
@@ -84,26 +106,36 @@ public final class WritingEngineService extends Service {
                             catch(Exception error) {
                                 InferenceRouter.check(()->cancelled);
                                 routerIssue.set(OpenRouterClient.diagnostic(error));
-                                if(!SecretStore.hasKey(WritingEngineService.this))throw error;
-                                send(receiver,4,"OpenRouter falhou ("+routerIssue.get()+"). Tentando Groq…",null);
+                                if(!SecretStore.hasGeminiKey(WritingEngineService.this))throw error;
+                                send(receiver,4,"OpenRouter falhou ("+routerIssue.get()+"). Tentando Gemini por último…",null);
                             }
                             finally {router=null;}
                         }
-                        if(!SecretStore.hasKey(WritingEngineService.this))
-                            throw new IllegalStateException("Cadastre Gemini, OpenRouter ou Groq.");
-                        String secret;
-                        try {secret=SecretStore.read(WritingEngineService.this);}
-                        catch(Exception e) {throw new GroqClient.Failure(401);}
-                        send(receiver,4,"Processando com Groq…",null);
-                        online=new GroqClient(secret,()->cancelled);
-                        return online.generate(p,n,partial);
+                        if(!SecretStore.hasGeminiKey(WritingEngineService.this))
+                            throw new IllegalStateException("Cadastre Groq, NVIDIA, OpenRouter ou Gemini.");
+                        final String secret=SecretStore.readGemini(WritingEngineService.this);
+                        try {
+                            return GeminiCascade.run(
+                                model -> {
+                                    gemini=new GeminiClient(model,secret,()->cancelled);
+                                    return gemini.generate(p,n,partial);
+                                },
+                                ()->cancelled,
+                                progress->send(receiver,4,progress,null),
+                                geminiIssue::set);
+                        }
+                        finally {gemini=null;}
                     };
                     InferenceResult result=InferenceRouter.run(mode,AiPreferences.connected(WritingEngineService.this),key,ModelStore.model(WritingEngineService.this).isFile(),prompt,limit,remote,offline,()->cancelled,s->send(receiver,4,s,null),s->send(receiver,1,s,null));
                     StringBuilder notes=new StringBuilder();
-                    if(!geminiIssue.get().isEmpty()&&!result.backend.startsWith("Gemini"))
-                        notes.append("\nGemini: ").append(geminiIssue.get());
+                    if(!groqIssue.get().isEmpty()&&!result.backend.startsWith("Groq"))
+                        notes.append("\nGroq: ").append(groqIssue.get());
+                    if(!nvidiaIssue.get().isEmpty()&&!result.backend.startsWith("NVIDIA"))
+                        notes.append("\nNVIDIA: ").append(nvidiaIssue.get());
                     if(!routerIssue.get().isEmpty()&&!result.backend.startsWith("OpenRouter"))
                         notes.append("\nOpenRouter: ").append(routerIssue.get());
+                    if(!geminiIssue.get().isEmpty()&&!result.backend.startsWith("Gemini"))
+                        notes.append("\nGemini: ").append(geminiIssue.get());
                     if(notes.length()>0) result=new InferenceResult(result.text,
                         result.backend+notes.toString(),result.truncated);
                     Bundle extra=new Bundle();
@@ -128,6 +160,7 @@ public final class WritingEngineService extends Service {
                     if(sampler!=null)sampler.shutdownNow();
                     online=null;
                     router=null;
+                    nvidia=null;
                     gemini=null;
                     offline=null;
                     busy=false;
@@ -137,7 +170,7 @@ public final class WritingEngineService extends Service {
     });
     private static String safe(Exception e) {
         if(e instanceof GroqClient.Failure||e instanceof GeminiClient.Failure||
-            e instanceof OpenRouterClient.Failure||
+            e instanceof OpenRouterClient.Failure||e instanceof NvidiaClient.Failure||
             e instanceof IllegalStateException)return e.getMessage();
         return "Não foi possível concluir a tarefa. Confira as configurações e tente novamente.";
     }
@@ -152,6 +185,8 @@ public final class WritingEngineService extends Service {
         if(a!=null)a.cancel();
         OpenRouterClient r=router;
         if(r!=null)r.cancel();
+        NvidiaClient nv=nvidia;
+        if(nv!=null)nv.cancel();
         GeminiClient g=gemini;
         if(g!=null)g.cancel();
         OfflineEngine b=offline;

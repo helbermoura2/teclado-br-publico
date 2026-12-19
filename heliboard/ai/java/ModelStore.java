@@ -70,7 +70,28 @@ final class ModelStore {
     static boolean select(Context c,String slot) {
         checked(slot);
         if(!model(c,slot).isFile())return false;
+        String current=selected(c);
+        if(!slot.equals(current)&&model(c,current).isFile())
+            c.getSharedPreferences("writing-options",0).edit()
+                .putString("offline-previous-slot",current).commit();
         return setActive(c,slot);
+    }
+    /**
+     * A native abort while loading kills only the :writing process. Restore
+     * the last model that was active before this one so the keyboard keeps
+     * working; if there is no previous file, fall back to the E2B slot.
+     * Returns the restored slot, or null when nothing could be restored.
+     */
+    static String restoreAfterFailure(Context c) {
+        String failed=selected(c);
+        String previous=c.getSharedPreferences("writing-options",0)
+            .getString("offline-previous-slot",CURRENT);
+        for(String candidate:new String[]{previous,CURRENT,QWEN,E4B}) {
+            if(candidate!=null&&!candidate.equals(failed)&&model(c,candidate).isFile()) {
+                if(setActive(c,candidate))return candidate;
+            }
+        }
+        return null;
     }
     static File model(Context c) {return model(c,selected(c));}
     static File metadata(Context c) {return metadata(c,selected(c));}
