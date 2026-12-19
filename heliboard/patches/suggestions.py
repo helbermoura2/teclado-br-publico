@@ -94,3 +94,157 @@ def apply(context):
         '            if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {\n                mSuggestionStripView.setToolbarVisibility(false);',
         '            if (currentSettingsValues.mAutoHideToolbar && !noSuggestionsFromDictionaries) {\n                mSuggestionStripView.hideToolbarForSuggestions();')
 
+    # Samsung-style strip while typing: the best correction takes the center
+    # (bold), the typed word goes to the corner, other suggestions fill the
+    # remaining slots. Upstream only centers the correction when it is already
+    # confident enough to auto-correct; otherwise the typed word sits in the
+    # center and the correction is pushed to the corner. The internal list is
+    # untouched (index 0 = typed, index 1 = auto-correction candidate), so
+    # space auto-correction, learning and touch handling keep upstream
+    # semantics; only the visual placement changes.
+    shutil.copyfile(here/'overlay/NeighborCorrections.java',
+        root/'app/src/main/java/helium314/keyboard/latin/NeighborCorrections.java')
+    helper = root/'app/src/main/java/helium314/keyboard/latin/suggestions/SuggestionStripLayoutHelper.java'
+    text = helper.read_text()
+    # Bold the centered best correction even before auto-correct confidence.
+    old = ('        final boolean isAutoCorrection = suggestedWords.mWillAutoCorrect\n'
+           '                && indexInSuggestedWords == SuggestedWords.INDEX_OF_AUTO_CORRECTION;')
+    assert text.count(old) == 1
+    text = text.replace(old,
+        '        final boolean isAutoCorrection = (suggestedWords.mWillAutoCorrect\n'
+        '                || (suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING\n'
+        '                        && !suggestedWords.mTypedWordValid && suggestedWords.size() > 1))\n'
+        '                && indexInSuggestedWords == SuggestedWords.INDEX_OF_AUTO_CORRECTION;')
+    # Typing uses a dedicated placement that skips the duplicated typed word
+    # upstream inserts at index 2, so the third slot shows a real suggestion
+    # instead of repeating the typed word.
+    old = ('    private int setupWordViewsAndReturnStartIndexOfMoreSuggestions(\n'
+           '            final SuggestedWords suggestedWords, final int maxSuggestionInStrip) {')
+    assert text.count(old) == 1
+    typing_setup = '''    private int setupTypingWordViewsAndReturnStartIndexOfMoreSuggestions(
+            final SuggestedWords suggestedWords, final int maxSuggestionInStrip) {
+        for (int positionInStrip = 0; positionInStrip < maxSuggestionInStrip; ++positionInStrip) {
+            final TextView wordView = mWordViews.get(positionInStrip);
+            wordView.setText(null);
+            wordView.setTag(null);
+            if (SuggestionStripView.DEBUG_SUGGESTIONS) {
+                mDebugInfoViews.get(positionInStrip).setText(null);
+            }
+        }
+        final boolean centerBest = suggestedWords.size() > 1
+                && (suggestedWords.mWillAutoCorrect || !suggestedWords.mTypedWordValid);
+        final int centerIndex = centerBest ? SuggestedWords.INDEX_OF_AUTO_CORRECTION
+                : SuggestedWords.INDEX_OF_TYPED_WORD;
+        final ArrayList<Integer> order = new ArrayList<>();
+        if (suggestedWords.size() > 0) order.add(centerIndex);
+        if (suggestedWords.size() > 1) order.add(1 - centerIndex);
+        for (int i = 2; i < suggestedWords.size(); i++) {
+            if (suggestedWords.getInfo(i).isKindOf(SuggestedWordInfo.KIND_TYPED)) continue;
+            order.add(i);
+        }
+        int count = 0;
+        int lastShownIndex = -1;
+        for (final int indexInSuggestedWords : order) {
+            if (count >= maxSuggestionInStrip) break;
+            final int offset = count == 0 ? 0 : (count % 2 == 1 ? -(count / 2 + 1) : count / 2);
+            final int positionInStrip = mCenterPositionInStrip + offset;
+            if (positionInStrip < 0 || positionInStrip >= maxSuggestionInStrip) continue;
+            final TextView wordView = mWordViews.get(positionInStrip);
+            wordView.setTag(indexInSuggestedWords);
+            wordView.setText(getStyledSuggestedWord(suggestedWords, indexInSuggestedWords));
+            wordView.setTextColor(getSuggestionTextColor(suggestedWords, indexInSuggestedWords));
+            if (SuggestionStripView.DEBUG_SUGGESTIONS) {
+                mDebugInfoViews.get(positionInStrip).setText(suggestedWords.getDebugString(indexInSuggestedWords));
+            }
+            lastShownIndex = Math.max(lastShownIndex, indexInSuggestedWords);
+            count++;
+        }
+        return lastShownIndex + 1;
+    }
+
+'''
+    text = text.replace(old, typing_setup + old + '\n'
+        '        if (suggestedWords.mInputStyle == SuggestedWords.INPUT_STYLE_TYPING) {\n'
+        '            return setupTypingWordViewsAndReturnStartIndexOfMoreSuggestions(\n'
+        '                    suggestedWords, maxSuggestionInStrip);\n'
+        '        }')
+    helper.write_text(text)
+
+    # Structural fallback for fast typing. The native engine never
+    # auto-corrects a word containing a digit (wordComposer.hasDigits), so
+    # "ex3mplo" got neither a suggestion nor a correction. Generate
+    # dictionary-validated variants (digit -> letter below it, missing
+    # accent, swapped letters, neighbouring key) and promote them to the
+    # front. A unique variant is marked appropriate for auto-correction;
+    # several variants are only suggested. Gated on isCorrectionEnabled, so
+    # password/code fields and auto-correct-off keep upstream behaviour, and
+    # on the typed word not being valid, so legitimate tokens stay intact.
+    suggest = root/'app/src/main/java/helium314/keyboard/latin/Suggest.kt'
+    text = suggest.read_text()
+    old = ('        val firstOccurrenceOfTypedWordInSuggestions = SuggestedWordInfo.removeDupsAndTypedWord(capitalizedTypedWord, suggestionsContainer)\n'
+           '        makeFirstTwoSuggestionsNonEmoji(suggestionsContainer)')
+    assert text.count(old) == 1
+    fallback = old + '''
+        if (isCorrectionEnabled && capitalizedTypedWord.isNotEmpty()
+                && !mDictionaryFacilitator.isValidSpellingWord(capitalizedTypedWord)) {
+            val digitCandidates = NeighborCorrections.validVariants(
+                NeighborCorrections.digitVariants(capitalizedTypedWord)
+            ) { mDictionaryFacilitator.isValidSpellingWord(it) }
+            val nativeIsWeak = suggestionsContainer.isEmpty()
+                || suggestionsContainer.first().mScore < Settings.getValues().mScoreLimitForAutocorrect
+                || !suggestionsContainer.first().isAppropriateForAutoCorrection()
+            val fallbackCandidates = when {
+                digitCandidates.isNotEmpty() -> digitCandidates
+                !nativeIsWeak -> emptyList()
+                else -> {
+                    val accentCandidates = NeighborCorrections.validVariants(
+                        NeighborCorrections.accentVariants(capitalizedTypedWord)
+                    ) { mDictionaryFacilitator.isValidSpellingWord(it) }
+                    if (accentCandidates.isNotEmpty()) accentCandidates else {
+                        val transposedCandidates = NeighborCorrections.validVariants(
+                            NeighborCorrections.transpositionVariants(capitalizedTypedWord)
+                        ) { mDictionaryFacilitator.isValidSpellingWord(it) }
+                        if (transposedCandidates.isNotEmpty()) transposedCandidates else {
+                            val neighborCandidates = NeighborCorrections.validVariants(
+                                NeighborCorrections.neighborSubstitutionVariants(capitalizedTypedWord)
+                            ) { mDictionaryFacilitator.isValidSpellingWord(it) }
+                            if (neighborCandidates.size == 1) neighborCandidates else emptyList()
+                        }
+                    }
+                }
+            }
+            if (fallbackCandidates.isNotEmpty()) {
+                val unique = fallbackCandidates.size == 1
+                val existingSources = suggestionsContainer
+                    .filter { it.mWord in fallbackCandidates }
+                    .associate { it.mWord to it.mSourceDict }
+                suggestionsContainer.removeAll { it.mWord in fallbackCandidates }
+                fallbackCandidates.asReversed().forEach { candidate ->
+                    suggestionsContainer.add(0, SuggestedWordInfo(candidate, "",
+                        if (unique) 1200000 else 900000,
+                        if (unique) SuggestedWordInfo.KIND_OOV_CORRECTION
+                            or SuggestedWordInfo.KIND_FLAG_APPROPRIATE_FOR_AUTO_CORRECTION
+                        else SuggestedWordInfo.KIND_CORRECTION,
+                        existingSources[candidate] ?: Dictionary.DICTIONARY_USER_TYPED,
+                        SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+                }
+            }
+        }'''
+    text = text.replace(old, fallback)
+    # A digit word may auto-correct only to our unique digit-neighbour
+    # candidate; every other digit token keeps the upstream block.
+    old = '            || wordComposer.hasDigits() // If the word is mostly caps, we never auto-correct because this is almost'
+    assert text.count(old) == 1
+    text = text.replace(old,
+        '            || (wordComposer.hasDigits()\n'
+        '                    && firstSuggestionInContainer?.isKindOf(SuggestedWordInfo.KIND_OOV_CORRECTION) != true)'
+        ' // If the word is mostly caps, we never auto-correct because this is almost')
+    # The engine may return no results at all for a digit word; the injected
+    # candidate in the container is enough to evaluate auto-correction.
+    old = '            || suggestionResults.isEmpty() // If the word has digits, we never auto-correct because it\'s likely the word'
+    assert text.count(old) == 1
+    text = text.replace(old,
+        '            || (suggestionResults.isEmpty() && firstSuggestionInContainer == null)'
+        ' // If the word has digits, we never auto-correct because it\'s likely the word')
+    suggest.write_text(text)
+
