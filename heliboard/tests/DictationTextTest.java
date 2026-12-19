@@ -9,6 +9,10 @@ public class DictationTextTest {
                 | InputType.TYPE_TEXT_VARIATION_PASSWORD));
         assertTrue(DictationText.isProtected(InputType.TYPE_CLASS_TEXT
                 | InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD));
+        assertTrue(DictationText.isProtected(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS));
+        assertTrue(DictationText.isProtected(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS));
         assertTrue(DictationText.isProtected(InputType.TYPE_CLASS_NUMBER
                 | InputType.TYPE_NUMBER_VARIATION_PASSWORD));
         assertFalse(DictationText.isProtected(InputType.TYPE_CLASS_TEXT

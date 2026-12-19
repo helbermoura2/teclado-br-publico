@@ -13,7 +13,8 @@ final class DictationText {
         return variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
                 || variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
                 || variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-                || variation == InputType.TYPE_TEXT_VARIATION_EMAIL_PASSWORD;
+                || variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+                || variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS;
     }
     /** Trim, collapse whitespace, fix space before punctuation, capitalize first letter. */
     static String clean(String raw) {
