@@ -248,3 +248,34 @@ def apply(context):
         ' // If the word has digits, we never auto-correct because it\'s likely the word')
     suggest.write_text(text)
 
+    # Recorrection: moving the cursor back onto a typed word must recalculate
+    # its suggestions (Samsung behaviour). Two upstream behaviours blocked
+    # that for fast-typing errors:
+    # 1. getTouchedWordRange split the word at a digit, so "Ex3mplo" was read
+    #    as "mplo" and the strip showed mplo/molo/amplo. A digit inside a
+    #    word is part of the composition for range purposes; legitimate
+    #    digit tokens (s25, dates, codes) still get no structural candidate
+    #    from NeighborCorrections, so they are not rewritten.
+    string_utils = root/'app/src/main/java/helium314/keyboard/latin/common/StringUtils.kt'
+    text = string_utils.read_text()
+    old = ('private fun isPartOfCompositionForScript(codePoint: Int, spacingAndPunctuations: SpacingAndPunctuations, script: String) =\n'
+           '    spacingAndPunctuations.isWordConnector(codePoint) // We always consider word connectors part of compositions.')
+    assert text.count(old) == 1
+    text = text.replace(old,
+        'private fun isPartOfCompositionForScript(codePoint: Int, spacingAndPunctuations: SpacingAndPunctuations, script: String) =\n'
+        '    Character.isDigit(codePoint) // A slipped digit inside a word ("Ex3mplo") must not split it.\n'
+        '        || spacingAndPunctuations.isWordConnector(codePoint) // We always consider word connectors part of compositions.')
+    string_utils.write_text(text)
+
+    # 2. restartSuggestions reused the suggestion spans stored on the word
+    #    when it was committed, so stale options survived a cursor move.
+    #    Always recompute for the word under the cursor; the recomputation
+    #    goes through Suggest, which includes the structural fallback above
+    #    and the centre-best strip layout.
+    input_logic = root/'app/src/main/java/helium314/keyboard/latin/inputlogic/InputLogic.java'
+    text = input_logic.read_text()
+    old = '        if (suggestions.size() <= 1) {'
+    assert text.count(old) == 1
+    text = text.replace(old,
+        '        if (true) { // HBX: always recalculate for the word under the cursor, never reuse stale spans.')
+    input_logic.write_text(text)
