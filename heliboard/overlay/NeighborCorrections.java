@@ -4,6 +4,7 @@ package helium314.keyboard.latin;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Predicate;
 
 /**
@@ -138,12 +139,20 @@ public final class NeighborCorrections {
         return variants;
     }
 
-    /** Keeps, in order and without duplicates, only variants accepted by {@code isValidWord}. */
+    /**
+     * Keeps, in order and without duplicates, only variants accepted by
+     * {@code isValidWord}. Dictionaries store words in lower case, so a
+     * capitalized variant ("Exemplo" from "Ex3mplo") is also validated in
+     * lower case and returned with the typed capitalization.
+     */
     public static List<String> validVariants(final List<String> variants,
             final Predicate<String> isValidWord) {
         final LinkedHashSet<String> valid = new LinkedHashSet<>();
         for (final String variant : variants) {
-            if (isValidWord.test(variant)) valid.add(variant);
+            if (isValidWord.test(variant)
+                    || isValidWord.test(variant.toLowerCase(Locale.ROOT))) {
+                valid.add(variant);
+            }
         }
         return new ArrayList<>(valid);
     }

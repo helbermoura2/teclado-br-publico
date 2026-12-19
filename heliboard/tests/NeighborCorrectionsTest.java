@@ -24,6 +24,18 @@ public final class NeighborCorrectionsTest {
             valid(NeighborCorrections.digitVariants("0brigado"), "obrigado"));
     }
 
+    @Test public void capitalizedDigitSlipKeepsTypedCase() {
+        // Helber's device case: "Ex3mplo" must yield "Exemplo" even though
+        // the dictionary only stores the lower-case word.
+        assertEquals(Arrays.asList("Exemplo"),
+            valid(NeighborCorrections.digitVariants("Ex3mplo"), "exemplo"));
+        assertEquals("Exemplo", NeighborCorrections.digitVariants("Ex3mplo").get(0));
+        assertEquals(Arrays.asList("Você"),
+            valid(NeighborCorrections.accentVariants("Voce"), "você"));
+        assertEquals(Arrays.asList("Exemplo"),
+            valid(NeighborCorrections.transpositionVariants("Exemlpo"), "exemplo"));
+    }
+
     @Test public void legitimateDigitTokensAreLeftAlone() {
         assertTrue(NeighborCorrections.digitVariants("s25").isEmpty());
         assertTrue(NeighborCorrections.digitVariants("a1b2").isEmpty());
