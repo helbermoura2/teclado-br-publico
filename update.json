@@ -2,12 +2,12 @@
   "schema": "teclado-br-updates-v1",
   "enabled": true,
   "packageName": "br.com.tecladobr.heli.debug",
-  "versionCode": 9022,
-  "versionName": "0.9.2-beta.21-hbx",
-  "sha256": "7fe8f9cd1b73007a35debd0df1131cbde71e13f4377a52819de679d03badacc3",
+  "versionCode": 9023,
+  "versionName": "0.9.2-beta.22-hbx",
+  "sha256": "d4436efe2dbf3a5188b902117ae6f39bcda6a1968313b1bcb1c273629065af01",
   "signerSha256": "7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d",
-  "sizeBytes": 26643255,
-  "apkUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.21/teclado-br-heli-0.9.2-beta.21.apk",
-  "releaseUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/tag/heli-0.9.2-beta.21",
-  "notes": "HBX Keyboard beta21: três slots GGUF (Gemma atual, Qwen 3.5 2B e Gemma E4B), ativação e remoção separadas. OpenRouter, Gemini, Groq e dados preservados. A assinatura mudou: exporte o dicionário e desinstale a beta.20 antes de instalar a beta.21. Teste no aparelho pendente."
+  "sizeBytes": 26647683,
+  "apkUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.22/teclado-br-heli-0.9.2-beta.22.apk",
+  "releaseUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/tag/heli-0.9.2-beta.22",
+  "notes": "HBX Keyboard beta22: cascata nova com Groq primeiro, NVIDIA/OpenRouter em seguida, Gemini por último e modelo offline como reserva. Aviso claro se o modelo offline não abrir, voltando ao modelo anterior. Instala por cima da beta.21. Teste no aparelho pendente."
 }
