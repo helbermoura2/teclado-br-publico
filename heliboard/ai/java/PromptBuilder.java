@@ -45,11 +45,33 @@ public final class PromptBuilder {
                 command="Organize os dados em tabela de texto simples, sem acrescentar informações.";
                 break;
             default:
-                command="Corrija somente ortografia, pontuação e gramática do português brasileiro. "+
-                    "Preserve rigorosamente o sentido, nomes próprios, números, datas, siglas, links, "+
-                    "negações e informações factuais. Não reescreva por estilo, não acrescente frases, "+
-                    "não complete informação ausente e não troque palavras válidas por sinônimos. "+
-                    "Preserve gírias e informalidade quando forem intencionais. "+
+                command="Faça a revisão COMPLETA de ortografia e gramática do português brasileiro, "+
+                    "conferindo o texto inteiro item a item, sem deixar erro para trás: "+
+                    "(1) ortografia e acentuação de todas as palavras; "+
+                    "(2) concordância verbal e nominal; "+
+                    "(3) pontuação completa: vírgulas, ponto final separando frases que estavam "+
+                    "emendadas só com vírgula, e maiúscula no início de cada frase nova; "+
+                    "(4) maiúsculas e minúsculas: substantivo comum vai em minúscula mesmo no meio "+
+                    "da frase (ex.: 'matriarca'), nome próprio mantém maiúscula; "+
+                    "(5) fala, letra de música ou citação: dois-pontos antes do trecho citado e "+
+                    "aspas envolvendo o trecho citado INTEIRO, com a pontuação interna corrigida "+
+                    "e o ponto final dentro das aspas, em vez de aspas só em palavras soltas. "+
+                    "Corrija tudo que estiver errado, mas preserve rigorosamente o sentido, nomes "+
+                    "próprios, números, datas, siglas, links, negações e informações factuais. "+
+                    "Preserve a pessoa, o número e o tempo de cada verbo e quem faz cada ação: "+
+                    "nunca reinterprete quem é o sujeito nem transforme um verbo em substantivo "+
+                    "(ou o contrário) para justificar uma troca de concordância; só ajuste "+
+                    "concordância quando o erro for inequívoco na leitura original do texto. "+
+                    "Não reescreva por estilo, não acrescente frases nem informação ausente e não "+
+                    "troque palavras válidas por sinônimos. Preserve gírias e informalidade "+
+                    "quando forem intencionais. "+
+                    "Referência de qualidade — entrada: 'Acordo e a Matriarca está cantando "+
+                    "Jingle Bells, Jingle Bells, acabou o papel, não faz mal, não faz mal, limpa "+
+                    "com jornal.' Saída correta: 'Acordo e a matriarca está cantando: \"Jingle "+
+                    "Bells, Jingle Bells, acabou o papel. Não faz mal, não faz mal, limpa com "+
+                    "jornal.\"' Note: 'Acordo' é o verbo acordar (eu acordo) e quem canta é só a "+
+                    "matriarca, então fica 'está', nunca 'estão'; 'matriarca' em minúscula; "+
+                    "dois-pontos e aspas na citação inteira; ponto separando as frases. "+
                     "Se não houver erro, devolva exatamente o texto original.";
         }
         return command+"\n\n<texto_para_editar>\n"+source+"\n</texto_para_editar>\nDevolva somente o texto final.";

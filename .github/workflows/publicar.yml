@@ -29,10 +29,10 @@ jobs:
           import json,subprocess,re
           from pathlib import Path
           m=json.loads(Path('.github/release-signature.json').read_text())
-          assert m['packageName']=='br.com.tecladobr.heli.debug' and m['versionCode']==9028
-          assert m['versionName']=='0.9.2-beta.27-hbx'
+          assert m['packageName']=='br.com.tecladobr.heli.debug' and m['versionCode']==9029
+          assert m['versionName']=='0.9.2-beta.28-hbx'
           assert re.fullmatch(r'[0-9a-f]{40}',m['commit'])
-          assert re.fullmatch(r'build-0[.]9[.]2-beta[.]27-[0-9]+',m['candidateTag'])
+          assert re.fullmatch(r'build-0[.]9[.]2-beta[.]28-[0-9]+',m['candidateTag'])
           r=json.loads(subprocess.check_output(['gh','api','repos/helbermoura2/teclado-br-publico/actions/runs/'+str(int(m['runId']))]))
           # The reviewed beta20 source passed a full test build on the pinned QA run.
           # Do not allow arbitrary branch runs to be signed through this exception.
@@ -47,34 +47,34 @@ jobs:
           assert all(m.get(k)==v for k,v in original.items())
           PY
       - name: Reconstruir APK com assinatura pública
-        run: python3 heliboard/ci/apk_v2.py assemble candidate/unsigned.apk .github/release-signature.json candidate/teclado-br-heli-0.9.2-beta.27.apk
+        run: python3 heliboard/ci/apk_v2.py assemble candidate/unsigned.apk .github/release-signature.json candidate/teclado-br-heli-0.9.2-beta.28.apk
       - name: Verificação independente de assinatura e identidade Android
         run: |
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 26 candidate/teclado-br-heli-0.9.2-beta.27.apk | tee candidate/signature-verification.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs --min-sdk-version 26 candidate/teclado-br-heli-0.9.2-beta.28.apk | tee candidate/signature-verification.txt
           grep -F 'Signer #1 certificate SHA-256 digest: 7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d' candidate/signature-verification.txt
-          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 candidate/teclado-br-heli-0.9.2-beta.27.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging candidate/teclado-br-heli-0.9.2-beta.27.apk > candidate/badging.txt
-          grep -F "package: name='br.com.tecladobr.heli.debug' versionCode='9028' versionName='0.9.2-beta.27-hbx'" candidate/badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 candidate/teclado-br-heli-0.9.2-beta.28.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging candidate/teclado-br-heli-0.9.2-beta.28.apk > candidate/badging.txt
+          grep -F "package: name='br.com.tecladobr.heli.debug' versionCode='9029' versionName='0.9.2-beta.28-hbx'" candidate/badging.txt
           grep -F "sdkVersion:'26'" candidate/badging.txt
       - name: Preparar metadados de atualização
         run: |
           python3 - <<'PY'
           import json,hashlib
           from pathlib import Path
-          p=Path('candidate/teclado-br-heli-0.9.2-beta.27.apk'); base='https://github.com/helbermoura2/teclado-br-publico/releases/'
-          m=dict(schema='teclado-br-updates-v1',enabled=True,packageName='br.com.tecladobr.heli.debug',versionCode=9028,versionName='0.9.2-beta.27-hbx',sha256=hashlib.sha256(p.read_bytes()).hexdigest(),signerSha256='7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d',sizeBytes=p.stat().st_size,apkUrl=base+'download/heli-0.9.2-beta.27/'+p.name,releaseUrl=base+'tag/heli-0.9.2-beta.27',notes='HBX Keyboard beta.27: cursor na barra de espaço (arrastar move o cursor; toque longo seleciona) e sugestão de emoji na faixa ao digitar a palavra-chave. Atalhos de texto e ditado por voz offline preservados. Instala por cima da beta.24.')
+          p=Path('candidate/teclado-br-heli-0.9.2-beta.28.apk'); base='https://github.com/helbermoura2/teclado-br-publico/releases/'
+          m=dict(schema='teclado-br-updates-v1',enabled=True,packageName='br.com.tecladobr.heli.debug',versionCode=9029,versionName='0.9.2-beta.28-hbx',sha256=hashlib.sha256(p.read_bytes()).hexdigest(),signerSha256='7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d',sizeBytes=p.stat().st_size,apkUrl=base+'download/heli-0.9.2-beta.28/'+p.name,releaseUrl=base+'tag/heli-0.9.2-beta.28',notes='HBX Keyboard beta.28: correção ortográfica e gramatical completa (regras do português, acentos, pontuação, maiúsculas, contrações, digitação por voz e revisão com IA). Cursor na barra de espaço, sugestão de emoji, atalhos de texto e ditado por voz offline preservados. Instala por cima da beta.27.')
           Path('candidate/teclado-br-update.json').write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
-          files=[p,Path('candidate/teclado-br-heli-0.9.2-beta.27-fontes.tar.gz')]
+          files=[p,Path('candidate/teclado-br-heli-0.9.2-beta.28-fontes.tar.gz')]
           Path('candidate/SHA256SUMS').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.name+'\n' for f in files))
           PY
           cat > candidate/notes.txt <<'NOTES'
-          **HBX Keyboard:** o aplicativo mantém a base HeliBoard e agora exibe o novo nome na seleção de teclado e o logo HBX no ícone normal e redondo. O pacote Android e a assinatura permanecem os mesmos da beta.26.
+          **HBX Keyboard:** o aplicativo mantém a base HeliBoard e agora exibe o novo nome na seleção de teclado e o logo HBX no ícone normal e redondo. O pacote Android e a assinatura permanecem os mesmos da beta.27.
 
           Três slots GGUF individuais com importação, ativação e exclusão sem apagar os demais; OpenRouter, Z.AI, Gemini e Groq preservados. A Z.AI GLM Flash entra na cascata da IA, com o Gemini por último. A cascata nova é Groq primeiro, NVIDIA, Z.AI e OpenRouter em seguida, Gemini por último e GGUF offline como reserva. Se o modelo offline não abrir, o aplicativo mostra um aviso claro e volta ao modelo anterior. As chaves e configurações anteriores são mantidas. Área lateral da seta ampliada para 48dp. Símbolos mais claros nas paletas padrão, preservando cores personalizadas. Os cinco atalhos usam caixas de ícone e fundos circulares uniformes. Sem globo ou três pontinhos na barra; idiomas no toque longo do espaço. Preserva as funções de IA, prancheta e dicionário da beta.14.
 
-          Instale por cima da beta.26, sem desinstalar. Mesmo pacote e certificado, versão 9028.
+          Instale por cima da beta.27, sem desinstalar. Mesmo pacote e certificado, versão 9029.
 
-          Z.AI na cascata: GLM Flash entra na cascata da IA, com o Gemini por último. Modo de uma mão: botão na barra de ferramentas encolhe o teclado para a esquerda ou para a direita, com troca de lado nas teclas laterais. Cursor na barra de espaço: arraste sobre a barra para mover o cursor letra a letra; toque longo nela inicia a seleção e arrastar ajusta a seleção. Sugestão de emoji na faixa: ao digitar a palavra-chave (ex.: coração, fogo, feliz), o emoji aparece na faixa de sugestões para inserir com um toque. Atalhos de texto estilo Samsung: cadastre uma palavrinha e uma frase em Configurações de escrita > Atalhos de texto (adicionar, editar, apagar, listar); ao digitar a palavrinha e espaço/pontuação, vira a frase inteira. Ditado por voz offline preservado: toque no microfone, conceda a permissão de microfone, baixe o modelo de 60 MB uma vez e fale em português offline.
+          Correção ortográfica e gramatical completa: regras do português, acentos, pontuação, maiúsculas, contrações, digitação por voz e revisão com IA. Z.AI GLM Flash preservada na cascata da IA, com o Gemini por último. Modo de uma mão: botão na barra de ferramentas encolhe o teclado para a esquerda ou para a direita, com troca de lado nas teclas laterais. Cursor na barra de espaço: arraste sobre a barra para mover o cursor letra a letra; toque longo nela inicia a seleção e arrastar ajusta a seleção. Sugestão de emoji na faixa: ao digitar a palavra-chave (ex.: coração, fogo, feliz), o emoji aparece na faixa de sugestões para inserir com um toque. Atalhos de texto estilo Samsung: cadastre uma palavrinha e uma frase em Configurações de escrita > Atalhos de texto (adicionar, editar, apagar, listar); ao digitar a palavrinha e espaço/pontuação, vira a frase inteira. Ditado por voz offline preservado: toque no microfone, conceda a permissão de microfone, baixe o modelo de 60 MB uma vez e fale em português offline.
 
           Verificações: testes JVM, compilação Android, alinhamento e assinatura verificada pelo apksigner. Barra e digitação rápida verificadas em emulador Android 15 usando campos de mensagem, um perfil com o ajuste do Instagram e um campo multilinha. Isso não representa testes dentro dos aplicativos WhatsApp, Instagram ou ChatGPT reais. Teste no Nothing Phone ainda pendente.
           NOTES
@@ -84,7 +84,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           commit=$(python3 -c 'import json;print(json.load(open(".github/release-signature.json"))["commit"])')
-          gh release create heli-0.9.2-beta.27 --target main --title 'HBX Keyboard 0.9.2-beta.27 — Z.AI na cascata' --notes-file candidate/notes.txt candidate/teclado-br-heli-0.9.2-beta.27.apk candidate/teclado-br-heli-0.9.2-beta.27-fontes.tar.gz candidate/teclado-br-update.json candidate/SHA256SUMS candidate/signature-verification.txt candidate/badging.txt candidate/toolbar-test.txt candidate/typing-test.txt
+          gh release create heli-0.9.2-beta.28 --target main --title 'HBX Keyboard 0.9.2-beta.28 — correção ortográfica completa' --notes-file candidate/notes.txt candidate/teclado-br-heli-0.9.2-beta.28.apk candidate/teclado-br-heli-0.9.2-beta.28-fontes.tar.gz candidate/teclado-br-update.json candidate/SHA256SUMS candidate/signature-verification.txt candidate/badging.txt candidate/toolbar-test.txt candidate/typing-test.txt
       - name: Atualizar manifesto público
         env:
           GH_TOKEN: ${{ github.token }}
@@ -94,7 +94,7 @@ jobs:
           import subprocess,json,base64
           from pathlib import Path
           endpoint='repos/helbermoura2/teclado-br-publico/contents/update.json'
-          payload=dict(message='Publicar manifesto da atualização beta.27',content=base64.b64encode(Path('candidate/teclado-br-update.json').read_bytes()).decode(),branch='main')
+          payload=dict(message='Publicar manifesto da atualização beta.28',content=base64.b64encode(Path('candidate/teclado-br-update.json').read_bytes()).decode(),branch='main')
           existing=subprocess.run(['gh','api',endpoint],capture_output=True,text=True)
           if existing.returncode==0:payload['sha']=json.loads(existing.stdout)['sha']
           subprocess.run(['gh','api','--method','PUT',endpoint,'--input','-'],input=json.dumps(payload),text=True,check=True,stdout=subprocess.DEVNULL)

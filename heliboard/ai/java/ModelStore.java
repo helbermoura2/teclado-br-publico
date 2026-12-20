@@ -96,23 +96,31 @@ final class ModelStore {
     static File model(Context c) {return model(c,selected(c));}
     static File metadata(Context c) {return metadata(c,selected(c));}
     static String description(Context c) {return description(c,selected(c));}
+    // The footer must name the file that actually ran. A slot is only a
+    // position: any GGUF can be imported into any slot (20/12/2026: the
+    // Qwen file sat in the legacy slot and the footer claimed Gemma).
+    static String describe(String name,long bytes) {
+        String shown=name==null||name.trim().isEmpty()?
+            "GGUF local (sem nome registrado)":name.trim();
+        return shown+" · "+(bytes/1048576)+" MB";
+    }
     static String description(Context c,String slot) {
         File file=model(c,slot);
         if(!file.isFile())return "Não instalado: "+label(slot);
         try {
             JSONObject j=new JSONObject(new String(java.nio.file.Files.readAllBytes(
                 metadata(c,slot).toPath()),StandardCharsets.UTF_8));
-            return label(slot)+" · "+j.getString("name")+" · "+(file.length()/1048576)+" MB";
+            return describe(j.optString("name",""),file.length());
         }
         catch(Exception e) {
-            return label(slot)+" · GGUF local · "+(file.length()/1048576)+" MB";
+            return describe("",file.length());
         }
     }
     static String label(String slot) {
         switch(checked(slot)) {
-            case QWEN:return "Qwen 3.5 2B";
-            case E4B:return "Gemma 4 E4B";
-            default:return "Modelo atual (Gemma 4 E2B)";
+            case QWEN:return "Posição 2";
+            case E4B:return "Posição 3";
+            default:return "Posição 1 (atual)";
         }
     }
     static void removeSlot(Context c,String slot) {
