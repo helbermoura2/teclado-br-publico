@@ -153,6 +153,7 @@ def apply(context):
                 ToolbarKey.FULL_LEFT, ToolbarKey.FULL_RIGHT,
                 ToolbarKey.PAGE_UP, ToolbarKey.PAGE_DOWN,
                 ToolbarKey.PAGE_START, ToolbarKey.PAGE_END,
+                ToolbarKey.ONE_HANDED,
                 ToolbarKey.CLEAR_CLIPBOARD)
             for (key in editingKeys) {
                 val button = createToolbarKey(context, key)
