@@ -81,7 +81,7 @@ public final class PromptBuilder {
                     "nunca a frase emendada sem separação. "+
                     "Corrija tudo que estiver errado, mas preserve rigorosamente o sentido, nomes "+
                     "próprios, números, datas, siglas, links, negações e informações factuais. "+
-                    "Preserve a pessoa, o número e o tempo verbal de cada oração e de cada verbo e quem faz cada ação: "+
+                    "Preserve a pessoa, o número e o tempo de cada verbo e quem faz cada ação: "+
                     "nunca reinterprete quem é o sujeito nem transforme um verbo em substantivo "+
                     "(ou o contrário) para justificar uma troca de concordância; só ajuste "+
                     "concordância quando o erro for inequívoco na leitura original do texto. "+
