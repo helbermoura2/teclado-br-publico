@@ -76,6 +76,14 @@ public final class PromptBuilderOneUiTest {
             "senão, nem comprava.'"));
         assertTrue(p.contains("devolver essa entrada idêntica é erro de revisão"));
         assertTrue(p.contains("NUNCA devolva o texto idêntico havendo qualquer erro"));
+        assertTrue(p.contains("Corrija absolutamente TUDO"));
+        assertTrue(p.contains("checklist exaustivo"));
+        for(String item:new String[]{"(1) ortografia","(2) acentuação","(3) concordância",
+            "(4) regência","(5) crase","(6) pontuação","(7) maiúsculas","(8) pronomes",
+            "(9) repetição","(10) espaçamento","(11) fala","(12) informalidade"})
+            assertTrue(item,p.contains(item));
+        assertTrue(p.contains("SEGUNDA CONFERÊNCIA OBRIGATÓRIA"));
+        assertTrue(p.contains("Só responda depois dessa segunda conferência"));
         assertFalse(p.contains("Preserve gírias e informalidade"));
     }
 
