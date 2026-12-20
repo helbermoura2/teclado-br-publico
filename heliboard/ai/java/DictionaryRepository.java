@@ -61,7 +61,7 @@ public final class DictionaryRepository {
             String word=row.getString("word"),locale=row.isNull("locale")?null:row.getString("locale"),shortcut=row.isNull("shortcut")?null:row.getString("shortcut");
             // Shortcut entries carry a whole phrase in "word"; plain words stay short.
             int wordLimit=shortcut!=null&&!shortcut.trim().isEmpty()?TextShortcuts.MAX_PHRASE_LENGTH:48;
-            if(word.trim().isEmpty()||word.codePointCount(0,word.length())>wordLimit||word.codePoints().anyMatch(c->Character.isISOControl(c)&&c!='\n')||locale!=null&&(locale.length()>40||!locale.matches("[A-Za-z0-9_-]+"))||shortcut!=null&&TextShortcuts.normalizeShortcut(shortcut)==null)throw new IOException("O arquivo contém uma entrada inválida.");
+            if(word.trim().isEmpty()||word.codePointCount(0,word.length())>wordLimit||word.codePoints().anyMatch(cp->Character.isISOControl(cp)&&cp!='\n')||locale!=null&&(locale.length()>40||!locale.matches("[A-Za-z0-9_-]+"))||shortcut!=null&&TextShortcuts.normalizeShortcut(shortcut)==null)throw new IOException("O arquivo contém uma entrada inválida.");
             String identity=word+"\u0000"+locale+"\u0000"+shortcut;
             if(seen.add(identity))valid.add(new Word(0,word,locale,shortcut,Math.max(1,Math.min(255,row.optInt("frequency",250)))));
         }
