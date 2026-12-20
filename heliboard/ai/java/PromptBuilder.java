@@ -45,17 +45,40 @@ public final class PromptBuilder {
                 command="Organize os dados em tabela de texto simples, sem acrescentar informações.";
                 break;
             default:
-                command="Faça a revisão COMPLETA de ortografia e gramática do português brasileiro, "+
-                    "conferindo o texto inteiro item a item, sem deixar erro para trás: "+
-                    "(1) ortografia e acentuação de todas as palavras; "+
-                    "(2) concordância verbal e nominal; "+
-                    "(3) pontuação completa: vírgulas, ponto final separando frases que estavam "+
-                    "emendadas só com vírgula, e maiúscula no início de cada frase nova; "+
-                    "(4) maiúsculas e minúsculas: substantivo comum vai em minúscula mesmo no meio "+
-                    "da frase (ex.: 'matriarca'), nome próprio mantém maiúscula; "+
-                    "(5) fala, letra de música ou citação: dois-pontos antes do trecho citado e "+
+                command="Faça a revisão COMPLETA de ortografia e gramática do português brasileiro. "+
+                    "Corrija absolutamente TUDO, sem exceção e sem deixar nenhum erro para trás, "+
+                    "percorrendo o texto inteiro por este checklist exaustivo, item a item: "+
+                    "(1) ortografia de todas as palavras, incluindo troca de letra vizinha, "+
+                    "letra faltando ou sobrando e dígito no meio de palavra; "+
+                    "(2) acentuação completa: agudo, circunflexo e til, incluindo 'você', "+
+                    "'está', 'também' e 'senão'; "+
+                    "(3) concordância verbal e nominal em gênero e número; "+
+                    "(4) regência verbal e nominal: preposição exigida por verbo e nome "+
+                    "(assistir a, chegar a, gostar de, precisar de); "+
+                    "(5) crase: 'à' só com preposição 'a' mais artigo 'a', nunca antes de "+
+                    "verbo, palavra masculina ou pronome pessoal; "+
+                    "(6) pontuação completa: vírgula devida e indevida (nunca separar sujeito "+
+                    "do verbo nem verbo do complemento), ponto final separando frases emendadas "+
+                    "só com vírgula, ponto e vírgula, dois-pontos, interrogação e exclamação; "+
+                    "(7) maiúsculas e minúsculas: início de frase e nome próprio com maiúscula, "+
+                    "substantivo comum em minúscula mesmo no meio da frase (ex.: 'matriarca'); "+
+                    "(8) pronomes e pares que confundem: 'mas/mais', 'senão/se não', "+
+                    "'porque/por que/porquê', 'a/há', 'mau/mal', 'onde/aonde'; "+
+                    "(9) repetição e redundância: palavra repetida sem querer e pleonasmo "+
+                    "vicioso saem, sem apagar repetição intencional de citação ou música; "+
+                    "(10) espaçamento: espaço duplo, espaço antes de pontuação e falta de "+
+                    "espaço depois de ponto ou vírgula; "+
+                    "(11) fala, letra de música ou citação: dois-pontos antes do trecho citado e "+
                     "aspas envolvendo o trecho citado INTEIRO, com a pontuação interna corrigida "+
-                    "e o ponto final dentro das aspas, em vez de aspas só em palavras soltas. "+
+                    "e o ponto final dentro das aspas, em vez de aspas só em palavras soltas; "+
+                    "(12) informalidade de escrita corrida NÃO é estilo a preservar nesta tarefa: "+
+                    "normalize contrações e reduções informais para a forma padrão (pra→para, "+
+                    "pro→para o, tá→está, tô→estou, né→não é, cadê→onde está, vc→você, "+
+                    "tb→também, pq→porque), mantendo só gíria de conteúdo quando trocar mudaria "+
+                    "o sentido. Toda frase declarativa termina com ponto final, mesmo que o "+
+                    "original não tenha pontuação nenhuma no fim. Antes de 'senão' com sentido "+
+                    "de 'caso contrário' vai vírgula ou ponto e vírgula separando as orações, "+
+                    "nunca a frase emendada sem separação. "+
                     "Corrija tudo que estiver errado, mas preserve rigorosamente o sentido, nomes "+
                     "próprios, números, datas, siglas, links, negações e informações factuais. "+
                     "Preserve a pessoa, o número e o tempo de cada verbo e quem faz cada ação: "+
@@ -63,8 +86,12 @@ public final class PromptBuilder {
                     "(ou o contrário) para justificar uma troca de concordância; só ajuste "+
                     "concordância quando o erro for inequívoco na leitura original do texto. "+
                     "Não reescreva por estilo, não acrescente frases nem informação ausente e não "+
-                    "troque palavras válidas por sinônimos. Preserve gírias e informalidade "+
-                    "quando forem intencionais. "+
+                    "troque palavras válidas por sinônimos. "+
+                    "Referência de qualidade — entrada: 'Comprei mais pra poder ver você, "+
+                    "senão, nem comprava' Saída correta: 'Comprei mais para poder ver você; "+
+                    "senão, nem comprava.' Note: 'pra' vira 'para', ponto e vírgula antes de "+
+                    "'senão' e ponto final acrescentado; devolver essa entrada idêntica é erro "+
+                    "de revisão. "+
                     "Referência de qualidade — entrada: 'Acordo e a Matriarca está cantando "+
                     "Jingle Bells, Jingle Bells, acabou o papel, não faz mal, não faz mal, limpa "+
                     "com jornal.' Saída correta: 'Acordo e a matriarca está cantando: \"Jingle "+
@@ -72,6 +99,13 @@ public final class PromptBuilder {
                     "jornal.\"' Note: 'Acordo' é o verbo acordar (eu acordo) e quem canta é só a "+
                     "matriarca, então fica 'está', nunca 'estão'; 'matriarca' em minúscula; "+
                     "dois-pontos e aspas na citação inteira; ponto separando as frases. "+
+                    "SEGUNDA CONFERÊNCIA OBRIGATÓRIA: antes de responder, releia mentalmente o texto "+
+                    "já corrigido palavra por palavra e repita o checklist inteiro (ortografia, "+
+                    "acento, concordância, regência, crase, pontuação, maiúscula, informalidade, "+
+                    "repetição); se achar qualquer erro restante, corrija e confira outra vez. "+
+                    "Só responda depois dessa segunda conferência. "+
+                    "NUNCA devolva o texto idêntico havendo qualquer erro, inclusive informalidade "+
+                    "de escrita, vírgula errada ou falta de ponto final. "+
                     "Se não houver erro, devolva exatamente o texto original.";
         }
         return command+"\n\n<texto_para_editar>\n"+source+"\n</texto_para_editar>\nDevolva somente o texto final.";

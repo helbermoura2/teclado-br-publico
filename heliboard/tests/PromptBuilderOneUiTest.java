@@ -62,6 +62,31 @@ public final class PromptBuilderOneUiTest {
         assertTrue(p.contains("<texto_para_editar>\n"+frase+"\n</texto_para_editar>"));
     }
 
+    @Test public void proofreadingNormalizesInformalWritingAndFinalPunctuation() {
+        // Regressão 20/12/2026: Groq gpt-oss-120b devolveu idêntico
+        // "Comprei mais pra poder ver você, senão, nem comprava" porque o
+        // prompt mandava preservar informalidade intencional.
+        String frase="Comprei mais pra poder ver você, senão, nem comprava";
+        String p=PromptBuilder.build("Ortografia e gramática","","",frase);
+        assertTrue(p.contains("informalidade de escrita corrida NÃO é estilo a preservar"));
+        assertTrue(p.contains("pra→para"));
+        assertTrue(p.contains("Toda frase declarativa termina com ponto final"));
+        assertTrue(p.contains("Antes de 'senão'"));
+        assertTrue(p.contains("Saída correta: 'Comprei mais para poder ver você; "+
+            "senão, nem comprava.'"));
+        assertTrue(p.contains("devolver essa entrada idêntica é erro de revisão"));
+        assertTrue(p.contains("NUNCA devolva o texto idêntico havendo qualquer erro"));
+        assertTrue(p.contains("Corrija absolutamente TUDO"));
+        assertTrue(p.contains("checklist exaustivo"));
+        for(String item:new String[]{"(1) ortografia","(2) acentuação","(3) concordância",
+            "(4) regência","(5) crase","(6) pontuação","(7) maiúsculas","(8) pronomes",
+            "(9) repetição","(10) espaçamento","(11) fala","(12) informalidade"})
+            assertTrue(item,p.contains(item));
+        assertTrue(p.contains("SEGUNDA CONFERÊNCIA OBRIGATÓRIA"));
+        assertTrue(p.contains("Só responda depois dessa segunda conferência"));
+        assertFalse(p.contains("Preserve gírias e informalidade"));
+    }
+
     @Test public void originalProofreadingRemainsAvailable() {
         String p=PromptBuilder.build("Ortografia e gramática","","","nós vai");
         assertTrue(p.contains("revisão COMPLETA de ortografia e gramática"));
