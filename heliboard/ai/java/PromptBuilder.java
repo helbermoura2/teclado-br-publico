@@ -60,8 +60,8 @@ public final class PromptBuilder {
                     "(6) pontuação completa: vírgula devida e indevida (nunca separar sujeito "+
                     "do verbo nem verbo do complemento), ponto final separando frases emendadas "+
                     "só com vírgula, ponto e vírgula, dois-pontos, interrogação e exclamação; "+
-                    "(7) maiúsculas e minúsculas: início de frase e nome próprio com maiúscula, "+
-                    "substantivo comum em minúscula mesmo no meio da frase (ex.: 'matriarca'); "+
+                    "(7) maiúsculas e minúsculas: maiúscula no início de cada frase nova e em nome próprio, "+
+                    "substantivo comum vai em minúscula mesmo no meio da frase (ex.: 'matriarca'); "+
                     "(8) pronomes e pares que confundem: 'mas/mais', 'senão/se não', "+
                     "'porque/por que/porquê', 'a/há', 'mau/mal', 'onde/aonde'; "+
                     "(9) repetição e redundância: palavra repetida sem querer e pleonasmo "+
@@ -81,7 +81,7 @@ public final class PromptBuilder {
                     "nunca a frase emendada sem separação. "+
                     "Corrija tudo que estiver errado, mas preserve rigorosamente o sentido, nomes "+
                     "próprios, números, datas, siglas, links, negações e informações factuais. "+
-                    "Preserve a pessoa, o número e o tempo de cada verbo e quem faz cada ação: "+
+                    "Preserve a pessoa, o número e o tempo verbal de cada oração e de cada verbo e quem faz cada ação: "+
                     "nunca reinterprete quem é o sujeito nem transforme um verbo em substantivo "+
                     "(ou o contrário) para justificar uma troca de concordância; só ajuste "+
                     "concordância quando o erro for inequívoco na leitura original do texto. "+
