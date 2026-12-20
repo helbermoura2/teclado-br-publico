@@ -6,6 +6,16 @@ import java.util.*;
 import java.util.regex.*;
 /** Bounded word-level diff. Original and result text are never modified by presentation. */
 public final class TextChanges {
+    /**
+     * Proofreading that returns the input untouched made no correction
+     * (20/12/2026: offline model echoed the text after 38,2 s and the panel
+     * presented it as a revision). The panel must say so honestly instead
+     * of offering compare/replace as if something had been reviewed.
+     */
+    public static boolean unchanged(String task,String original,String revised) {
+        return "Ortografia e gramática".equals(task)&&original!=null&&revised!=null&&
+            !original.trim().isEmpty()&&original.trim().equals(revised.trim());
+    }
     public static final class Pair {
         public final CharSequence before,after;
         Pair(CharSequence a,CharSequence b) {

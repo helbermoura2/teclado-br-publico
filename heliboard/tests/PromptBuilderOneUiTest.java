@@ -69,5 +69,14 @@ public final class PromptBuilderOneUiTest {
         assertTrue(p.contains("preserve rigorosamente o sentido, nomes próprios, números, datas"));
         assertTrue(p.contains("Se não houver erro, devolva exatamente o texto original."));
     }
+    @Test public void identicalProofreadingCountsAsNoCorrection() {
+        // 20/12/2026: offline devolveu o texto idêntico em 38,2 s.
+        String frase="Acordo e a Matriarca está cantando Jingle Bells.";
+        assertTrue(TextChanges.unchanged("Ortografia e gramática",frase,frase));
+        assertTrue(TextChanges.unchanged("Ortografia e gramática",frase," "+frase+"\n"));
+        assertFalse(TextChanges.unchanged("Ortografia e gramática",frase,
+            "Acordo e a matriarca está cantando: \"Jingle Bells.\""));
+        assertFalse(TextChanges.unchanged("Traduzir para inglês",frase,frase));
+        assertFalse(TextChanges.unchanged("Ortografia e gramática","",""));
+    }
 }
-

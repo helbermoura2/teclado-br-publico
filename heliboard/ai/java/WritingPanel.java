@@ -520,7 +520,8 @@ public final class WritingPanel {
         LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,0,1);
         cp.topMargin=dp(8);
         content.addView(card,cp);
-        if(!busy&&!answer.isEmpty()&&snapshot!=null&&!snapshot.source.isEmpty()) {
+        boolean unchanged=!busy&&snapshot!=null&&TextChanges.unchanged(task,snapshot.source,answer);
+        if(!busy&&!unchanged&&!answer.isEmpty()&&snapshot!=null&&!snapshot.source.isEmpty()) {
             TextView changes=action(showChanges?"Ver somente o resultado":"Comparar alterações","ai_diff",()-> {
                 showChanges=!showChanges;
                 renderResult();
@@ -562,13 +563,13 @@ public final class WritingPanel {
         for(TextView a:new TextView[] {
             edit,copy,replaceButton
         }) {
-            a.setEnabled(!busy&&!answer.isEmpty()&&(a!=replaceButton||replaceAllowed));
+            a.setEnabled(!busy&&!answer.isEmpty()&&(a!=replaceButton||(replaceAllowed&&!unchanged)));
             a.setAlpha(a.isEnabled()?1:.4f);
             actions.addView(a,new LinearLayout.LayoutParams(-2,-1));
         }
-        status=label(busy?"Processando…":(lastBackend.isEmpty()?"":lastBackend+" · "+String.format(java.util.Locale.ROOT,"%.1f s",lastDuration/1000.0)+"\n")+(fromClipboard?"Texto copiado · use Copiar; substituição desativada.":"Revise antes de substituir."),13);
+        status=label(busy?"Processando…":(lastBackend.isEmpty()?"":lastBackend+" · "+String.format(java.util.Locale.ROOT,"%.1f s",lastDuration/1000.0)+"\n")+(unchanged?"Sem correção: o modelo devolveu o texto idêntico ao original, nada foi revisado. Se o texto tinha erro, tente o modo online ou outro modelo.":fromClipboard?"Texto copiado · use Copiar; substituição desativada.":"Revise antes de substituir."),13);
         status.setContentDescription("ai_status");
-        status.setMaxLines(3);
+        status.setMaxLines(4);
         status.setEllipsize(TextUtils.TruncateAt.END);
         status.setPadding(dp(8),dp(8),dp(8),dp(4));
         content.addView(status,new LinearLayout.LayoutParams(-1,-2));

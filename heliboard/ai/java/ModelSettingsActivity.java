@@ -253,9 +253,9 @@ public final class ModelSettingsActivity extends Activity {
         label("O Gemma atual é preservado na posição 1. Importe Qwen na posição 2 e Gemma E4B na posição 3. Cada modelo pode ser ativado ou removido separadamente. A memória disponível e o espaço livre podem limitar a execução.",14);
         offlineSelector=new Spinner(this);
         String[] localChoices={
-            "Gemma 4 E2B · modelo atual",
-            "Qwen 3.5 2B · teste mais leve",
-            "Gemma 4 E4B · teste pesado"
+            "Posição 1 · sugestão: Gemma 4 E2B",
+            "Posição 2 · sugestão: Qwen 3.5 2B, mais leve",
+            "Posição 3 · sugestão: Gemma 4 E4B, pesado"
         };
         ArrayAdapter<String> localAdapter=new ArrayAdapter<>(this,
             android.R.layout.simple_spinner_item,localChoices);
@@ -300,7 +300,7 @@ public final class ModelSettingsActivity extends Activity {
             String[] options={
                 "Qwen 3.5 2B Q4_K_M · aproximadamente 1,4 GB",
                 "Gemma 4 E4B Q4_0 · aproximadamente 4,6 GB",
-                "Gemma 4 E2B Q4_0 · modelo atual"
+                "Gemma 4 E2B Q4_0"
             };
             new AlertDialog.Builder(this).setTitle("Baixar modelo para teste")
                 .setItems(options,(dialog,which)-> {
