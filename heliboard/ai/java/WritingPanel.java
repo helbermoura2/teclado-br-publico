@@ -616,6 +616,7 @@ public final class WritingPanel {
             Message m=Message.obtain(null,1);
             Bundle b=new Bundle();
             b.putString("mode",AiPreferences.mode(ime));
+            b.putString("task",task);
             b.putString("prompt",PromptBuilder.build(task,task.equals("Compositor")?composerTone:style,prompt,snapshot.source));
             b.putInt("limit",WritingLauncher.syntheticTest?32:256);
             Parcel parcel=Parcel.obtain();

@@ -9,8 +9,12 @@ import org.json.*;
 /** Bounded, single-request HTTPS transport. No redirects, tools, retries or telemetry. */
 public final class GroqClient implements InferenceRouter.Backend {
     public static final String MODEL="openai/gpt-oss-20b";
+    // Ortografia usa o modelo gratuito mais forte da Groq. O
+    // llama-3.3-70b-versatile saiu do plano gratuito em agosto de 2026;
+    // o substituto oficial gratuito é o gpt-oss-120b.
+    public static final String PROOF_MODEL="openai/gpt-oss-120b";
     private static final String ENDPOINT="https://api.groq.com/openai/v1/chat/completions";
-    private final String endpoint,key;
+    private final String endpoint,key,model;
     private final BooleanSupplier cancelled;
     private final int timeout;
     private volatile HttpURLConnection connection;
@@ -22,10 +26,18 @@ public final class GroqClient implements InferenceRouter.Backend {
         }
     }
     public GroqClient(String key,BooleanSupplier cancelled) {
-        this(ENDPOINT,key,cancelled,20000);
+        this(ENDPOINT,key,MODEL,cancelled,20000);
+    }
+    public GroqClient(String key,String model,BooleanSupplier cancelled) {
+        this(ENDPOINT,key,model,cancelled,30000);
     }
     // An explicit constructor lets the debug transport tests use a loopback server with a fake key.
     public GroqClient(String endpoint,String key,BooleanSupplier cancelled,int timeout) {
+        this(endpoint,key,MODEL,cancelled,timeout);
+    }
+    public GroqClient(String endpoint,String key,String model,BooleanSupplier cancelled,int timeout) {
+        if(!MODEL.equals(model)&&!PROOF_MODEL.equals(model))
+            throw new IllegalArgumentException("Modelo Groq não permitido.");
         if(!ENDPOINT.equals(endpoint)) {
             try {
                 URL url=new URL(endpoint);
@@ -37,6 +49,7 @@ public final class GroqClient implements InferenceRouter.Backend {
         }
         this.endpoint=endpoint;
         this.key=key;
+        this.model=model;
         this.cancelled=cancelled;
         this.timeout=timeout;
     }
@@ -57,7 +70,7 @@ public final class GroqClient implements InferenceRouter.Backend {
             http.setRequestProperty("Content-Type","application/json; charset=utf-8");
             http.setRequestProperty("Authorization","Bearer "+key);
             JSONArray messages=new JSONArray().put(new JSONObject().put("role","system").put("content","Você é um revisor e assistente de escrita em português brasileiro. Cumpra a tarefa solicitada, preserve fatos, nomes, números, negações e sentido. Devolva somente o texto final, sem raciocínio nem comentários.")).put(new JSONObject().put("role","user").put("content",prompt));
-            byte[] request=new JSONObject().put("model",MODEL).put("messages",messages).put("max_completion_tokens",1024).put("reasoning_effort","low").put("include_reasoning",false).put("stream",false).toString().getBytes(StandardCharsets.UTF_8);
+            byte[] request=new JSONObject().put("model",model).put("messages",messages).put("max_completion_tokens",PROOF_MODEL.equals(model)?2048:1024).put("reasoning_effort",PROOF_MODEL.equals(model)?"medium":"low").put("include_reasoning",false).put("stream",false).toString().getBytes(StandardCharsets.UTF_8);
             http.setFixedLengthStreamingMode(request.length);
             try(OutputStream out=http.getOutputStream()) {
                 InferenceRouter.check(cancelled);
@@ -81,7 +94,7 @@ public final class GroqClient implements InferenceRouter.Backend {
             String text=choice.getJSONObject("message").optString("content","").trim();
             if(text.isEmpty()||text.length()>12000||text.contains("<think>")||text.contains("<|im_end|>"))throw new IOException("Resposta online inválida. Tente uma tarefa menor.");
             InferenceRouter.check(cancelled);
-            return new InferenceResult(text,"Groq · "+MODEL,"length".equals(choice.optString("finish_reason")));
+            return new InferenceResult(text,"Groq · "+model,"length".equals(choice.optString("finish_reason")));
         }
         catch(IOException e) {
             if(cancelled.getAsBoolean())throw new CancellationException("Cancelado.");

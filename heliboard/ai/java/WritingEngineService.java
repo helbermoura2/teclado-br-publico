@@ -33,6 +33,9 @@ public final class WritingEngineService extends Service {
             busy=true;
             cancelled=false;
             String prompt=data.getString("prompt","");
+            // Ortografia usa o modelo gratuito mais forte de cada provedor;
+            // as outras tarefas seguem nos modelos rápidos. Gemini por último.
+            final boolean proof="Ortografia e gramática".equals(data.getString("task",""));
             String requestedMode=data.getString("mode",AiPreferences.OFFLINE);
             final String mode=AiPreferences.AUTO.equals(requestedMode)||AiPreferences.ONLINE.equals(requestedMode)?requestedMode:AiPreferences.OFFLINE;
             int limit=Math.max(16,Math.min(256,data.getInt("limit",256)));
@@ -67,8 +70,9 @@ public final class WritingEngineService extends Service {
                                 String secret;
                                 try {secret=SecretStore.read(WritingEngineService.this);}
                                 catch(Exception e) {throw new GroqClient.Failure(401);}
-                                send(receiver,4,"Processando com Groq…",null);
-                                online=new GroqClient(secret,()->cancelled);
+                                String groqModel=proof?GroqClient.PROOF_MODEL:GroqClient.MODEL;
+                                send(receiver,4,"Processando com Groq · "+groqModel+"…",null);
+                                online=new GroqClient(secret,groqModel,()->cancelled);
                                 return online.generate(p,n,partial);
                             }
                             catch(Exception error) {
@@ -86,8 +90,9 @@ public final class WritingEngineService extends Service {
                         if(SecretStore.hasNvidiaKey(WritingEngineService.this)) {
                             try {
                                 String secret=SecretStore.readNvidia(WritingEngineService.this);
-                                send(receiver,4,"Processando com NVIDIA · "+NvidiaClient.MODEL+"…",null);
-                                nvidia=new NvidiaClient(secret,()->cancelled);
+                                String nvidiaModel=proof?NvidiaClient.PROOF_MODEL:NvidiaClient.MODEL;
+                                send(receiver,4,"Processando com NVIDIA · "+nvidiaModel+"…",null);
+                                nvidia=new NvidiaClient(secret,nvidiaModel,()->cancelled);
                                 return nvidia.generate(p,n,partial);
                             }
                             catch(Exception error) {
@@ -118,7 +123,8 @@ public final class WritingEngineService extends Service {
                         }
                         if(SecretStore.hasOpenRouterKey(WritingEngineService.this)) {
                             try {
-                                String model=AiPreferences.openRouterModel(WritingEngineService.this);
+                                String model=proof?OpenRouterClient.PROOF_MODEL:
+                                    AiPreferences.openRouterModel(WritingEngineService.this);
                                 String secret=SecretStore.readOpenRouter(WritingEngineService.this);
                                 send(receiver,4,"Processando com OpenRouter · "+model+"…",null);
                                 router=new OpenRouterClient(secret,model,()->cancelled);

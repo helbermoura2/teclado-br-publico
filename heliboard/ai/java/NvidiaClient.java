@@ -16,6 +16,9 @@ import org.json.*;
 public final class NvidiaClient implements InferenceRouter.Backend {
     public static final String MODEL="nvidia/nemotron-3.5-lightning-30b-a3b";
     public static final String ULTRA="nvidia/nemotron-3-ultra-550b-a55b";
+    // Ortografia: Llama 3.3 70B no endpoint gratuito da NVIDIA Build,
+    // bem mais forte em português que o Nemotron leve do uso geral.
+    public static final String PROOF_MODEL="meta/llama-3.3-70b-instruct";
     private static final String ENDPOINT="https://integrate.api.nvidia.com/v1/chat/completions";
     private final String endpoint,key,model;
     private final BooleanSupplier cancelled;
@@ -36,10 +39,13 @@ public final class NvidiaClient implements InferenceRouter.Backend {
     public NvidiaClient(String key,BooleanSupplier cancelled) {
         this(ENDPOINT,key,MODEL,cancelled,22000);
     }
+    public NvidiaClient(String key,String model,BooleanSupplier cancelled) {
+        this(ENDPOINT,key,model,cancelled,40000);
+    }
     /** Synthetic transport tests may use only localhost with fake keys. */
     public NvidiaClient(String endpoint,String key,String model,
                             BooleanSupplier cancelled,int timeoutMs) {
-        if(!MODEL.equals(model)&&!ULTRA.equals(model))
+        if(!MODEL.equals(model)&&!ULTRA.equals(model)&&!PROOF_MODEL.equals(model))
             throw new IllegalArgumentException("Modelo NVIDIA não permitido.");
         if(!ENDPOINT.equals(endpoint)) {
             try {
