@@ -173,7 +173,7 @@ public final class ModelSettingsActivity extends Activity {
             status.setText("OpenRouter removido. Chave Gemini, Groq e GGUF preservados.");
         });
         label("Groq · primeira IA online",20);
-        label("Groq é tentada primeiro: foi a mais rápida nas medições no Nothing Phone (1). Se ela falhar, entram NVIDIA, Z.AI e OpenRouter e, por último, Gemini. Serviços online podem ter cotas e custos.",14);
+        label("Groq é tentada primeiro: foi a mais rápida nas medições no Nothing Phone (1). Na ortografia ela usa o gpt-oss-120b gratuito, o mais forte do plano grátis. Se ela falhar, entram NVIDIA, Z.AI e OpenRouter e, por último, Gemini. Serviços online podem ter cotas e custos.",14);
         keyState=label(SecretStore.hasKey(this)?"Chave Groq protegida já cadastrada.":"Nenhuma chave Groq cadastrada.",14);
         keyState.setContentDescription("ai_key_state");
         key=new EditText(this);
@@ -196,7 +196,7 @@ public final class ModelSettingsActivity extends Activity {
             status.setText("Chave Groq removida. As outras chaves e o modelo offline foram mantidos.");
         });
         label("NVIDIA · reserva online",20);
-        label("Modelo Nemotron rápido para correção em português. Crie a chave em build.nvidia.com; ela fica cifrada no aparelho. O envio só ocorre quando você aciona a IA.",14);
+        label("Uso geral no Nemotron rápido; na ortografia, Llama 3.3 70B gratuito para correção em português. Crie a chave em build.nvidia.com; ela fica cifrada no aparelho. O envio só ocorre quando você aciona a IA.",14);
         nvidiaKeyState=label(SecretStore.hasNvidiaKey(this)?
             "Chave NVIDIA protegida já cadastrada.":
             "Nenhuma chave NVIDIA cadastrada.",14);
@@ -843,6 +843,7 @@ public final class ModelSettingsActivity extends Activity {
             Bundle data=new Bundle();
             data.putParcelable("receiver",ResultReceiver.CREATOR.createFromParcel(parcel));
             data.putString("mode",AiPreferences.mode(this));
+            data.putString("task","Ortografia e gramática");
             data.putString("prompt",PromptBuilder.build("Ortografia e gramática","","","Eu nao sei o que fazer hoje."));
             data.putInt("limit",128);
             data.putBoolean("benchmark",true);

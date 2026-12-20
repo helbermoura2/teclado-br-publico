@@ -28,11 +28,14 @@ public final class AiPreferences {
         String model=c.getSharedPreferences("writing-options",0)
             .getString("openrouter-model",OpenRouterClient.FREE);
         return OpenRouterClient.QWEN.equals(model)?OpenRouterClient.QWEN:
-            OpenRouterClient.NEMOTRON.equals(model)?OpenRouterClient.NEMOTRON:OpenRouterClient.FREE;
+            OpenRouterClient.NEMOTRON.equals(model)?OpenRouterClient.NEMOTRON:
+            OpenRouterClient.PROOF_MODEL.equals(model)?OpenRouterClient.PROOF_MODEL:
+            OpenRouterClient.FREE;
     }
     public static boolean openRouterModel(Context c,String model) {
         if(!OpenRouterClient.FREE.equals(model)&&!OpenRouterClient.QWEN.equals(model)&&
-                !OpenRouterClient.NEMOTRON.equals(model))
+                !OpenRouterClient.NEMOTRON.equals(model)&&
+                !OpenRouterClient.PROOF_MODEL.equals(model))
             throw new IllegalArgumentException("Modelo OpenRouter não permitido.");
         return c.getSharedPreferences("writing-options",0).edit()
             .putString("openrouter-model",model).commit();

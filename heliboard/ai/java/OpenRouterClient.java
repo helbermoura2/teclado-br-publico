@@ -17,6 +17,8 @@ public final class OpenRouterClient implements InferenceRouter.Backend {
     public static final String FREE="openrouter/free";
     public static final String QWEN="qwen/qwen3-32b:free";
     public static final String NEMOTRON="nvidia/nemotron-3-ultra-550b-a55b:free";
+    // Ortografia: Llama 3.3 70B gratuito, o geral mais forte do catálogo free.
+    public static final String PROOF_MODEL="meta-llama/llama-3.3-70b-instruct:free";
     private static final String ENDPOINT="https://openrouter.ai/api/v1/chat/completions";
     private final String endpoint,key,model;
     private final BooleanSupplier cancelled;
@@ -40,7 +42,8 @@ public final class OpenRouterClient implements InferenceRouter.Backend {
     /** Synthetic transport tests may use only localhost with fake keys. */
     public OpenRouterClient(String endpoint,String key,String model,
                             BooleanSupplier cancelled,int timeoutMs) {
-        if(!FREE.equals(model)&&!QWEN.equals(model)&&!NEMOTRON.equals(model))
+        if(!FREE.equals(model)&&!QWEN.equals(model)&&!NEMOTRON.equals(model)&&
+                !PROOF_MODEL.equals(model))
             throw new IllegalArgumentException("Modelo OpenRouter não permitido.");
         if(!ENDPOINT.equals(endpoint)) {
             try {
