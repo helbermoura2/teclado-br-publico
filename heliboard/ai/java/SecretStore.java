@@ -11,17 +11,19 @@ import javax.crypto.spec.GCMParameterSpec;
 import java.nio.charset.StandardCharsets;
 /** The API key is never stored in preferences, backups or source code. */
 public final class SecretStore {
-    private static final String GROQ="groq",GEMINI="gemini",OPENROUTER="openrouter",NVIDIA="nvidia";
+    private static final String GROQ="groq",GEMINI="gemini",OPENROUTER="openrouter",NVIDIA="nvidia",ZAI="zai";
     private static AtomicFile file(Context c,String provider) {
         String name=GEMINI.equals(provider)?"gemini-key.enc":
             OPENROUTER.equals(provider)?"openrouter-key.enc":
-            NVIDIA.equals(provider)?"nvidia-key.enc":"groq-key.enc";
+            NVIDIA.equals(provider)?"nvidia-key.enc":
+            ZAI.equals(provider)?"zai-key.enc":"groq-key.enc";
         return new AtomicFile(new File(c.getNoBackupFilesDir(),name));
     }
     private static javax.crypto.SecretKey key(String provider)throws Exception {
         String alias=GEMINI.equals(provider)?"tecladobr.gemini.v1":
             OPENROUTER.equals(provider)?"tecladobr.openrouter.v1":
-            NVIDIA.equals(provider)?"tecladobr.nvidia.v1":"tecladobr.groq.v1";
+            NVIDIA.equals(provider)?"tecladobr.nvidia.v1":
+            ZAI.equals(provider)?"tecladobr.zai.v1":"tecladobr.groq.v1";
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);
         if(!ks.containsAlias(alias)) {
@@ -48,6 +50,10 @@ public final class SecretStore {
     public static synchronized void saveNvidia(Context c,String value)throws Exception {saveFor(c,NVIDIA,value);}
     static synchronized String readNvidia(Context c)throws Exception {return readFor(c,NVIDIA);}
     public static synchronized void removeNvidia(Context c) {file(c,NVIDIA).delete();}
+    public static boolean hasZaiKey(Context c) {return file(c,ZAI).getBaseFile().isFile();}
+    public static synchronized void saveZai(Context c,String value)throws Exception {saveFor(c,ZAI,value);}
+    static synchronized String readZai(Context c)throws Exception {return readFor(c,ZAI);}
+    public static synchronized void removeZai(Context c) {file(c,ZAI).delete();}
     // Groq methods remain compatible with existing encrypted credentials and tests.
     public static boolean hasGeminiKey(Context c) {return file(c,GEMINI).getBaseFile().isFile();}
     public static synchronized void saveGemini(Context c,String value)throws Exception {saveFor(c,GEMINI,value);}

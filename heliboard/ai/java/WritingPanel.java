@@ -396,14 +396,14 @@ public final class WritingPanel {
             AiPreferences.OFFLINE,AiPreferences.AUTO,AiPreferences.ONLINE
         };
         String[] names= {
-            "Offline · só no aparelho","Automático · Groq → NVIDIA/OpenRouter → Gemini → GGUF","Online · Groq → NVIDIA/OpenRouter → Gemini"
+            "Offline · só no aparelho","Automático · Groq → NVIDIA → Z.AI → OpenRouter → Gemini → GGUF","Online · Groq → NVIDIA → Z.AI → OpenRouter → Gemini"
         };
         for(int i=0;i<modes.length;i++) {
             final String mode=modes[i];
             menu.getMenu().add(names[i]).setOnMenuItemClickListener(item-> {
                 AiPreferences.mode(ime,mode);
                 modeButton.setText(modeLabel());
-                if(!AiPreferences.OFFLINE.equals(mode)&&!SecretStore.hasGeminiKey(ime)&&!SecretStore.hasOpenRouterKey(ime)&&!SecretStore.hasKey(ime))toast("Cadastre Gemini, OpenRouter ou Groq na engrenagem. Sem chave, Automático usa o aparelho.");
+                if(!AiPreferences.OFFLINE.equals(mode)&&!SecretStore.hasGeminiKey(ime)&&!SecretStore.hasOpenRouterKey(ime)&&!SecretStore.hasNvidiaKey(ime)&&!SecretStore.hasZaiKey(ime)&&!SecretStore.hasKey(ime))toast("Cadastre Groq, NVIDIA, Z.AI, OpenRouter ou Gemini na engrenagem. Sem chave, Automático usa o aparelho.");
                 return true;
             });
         }
@@ -491,7 +491,7 @@ public final class WritingPanel {
         }
         if(!AiPreferences.canStart(ime)) {
             screen(value,false);
-            notice("Configure Groq, NVIDIA, OpenRouter, Gemini ou importe um modelo offline na engrenagem.");
+            notice("Configure Groq, NVIDIA, Z.AI, OpenRouter, Gemini ou importe um modelo offline na engrenagem.");
             return;
         }
         if(!task.equals("Compositor")&&!fromClipboard)snapshot.highlight(ime);

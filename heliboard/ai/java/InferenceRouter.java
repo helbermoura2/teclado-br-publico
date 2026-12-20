@@ -22,7 +22,7 @@ public final class InferenceRouter {
                 status.accept(reason(error)+" Usando o modelo do aparelho…");
             }
         }
-        else if(AiPreferences.ONLINE.equals(mode))throw new IllegalStateException(!key?"Cadastre uma chave Groq, NVIDIA, OpenRouter ou Gemini nas configurações.":"Sem acesso à internet. Selecione Automático ou Offline.");
+        else if(AiPreferences.ONLINE.equals(mode))throw new IllegalStateException(!key?"Cadastre uma chave Groq, NVIDIA, Z.AI, OpenRouter ou Gemini nas configurações.":"Sem acesso à internet. Selecione Automático ou Offline.");
         else status.accept(AiPreferences.AUTO.equals(mode)?(!key?"IA online não configurada. Usando o aparelho…":"Sem internet. Usando o aparelho…"):"Processando no aparelho…");
         check(cancelled);
         if(!localModel)throw new IllegalStateException("Importe um modelo GGUF para usar o modo offline ou o retorno automático.");
@@ -53,6 +53,13 @@ public final class InferenceRouter {
                 case 429:return "Cota NVIDIA atingida.";
                 case 401:case 403:return "Confira a chave ou o acesso à NVIDIA.";
                 default:return "NVIDIA indisponível.";
+            }
+        }
+        if(e instanceof ZaiClient.Failure) {
+            switch(((ZaiClient.Failure)e).status) {
+                case 429:return "Cota Z.AI atingida.";
+                case 401:case 403:return "Confira a chave ou o acesso à Z.AI.";
+                default:return "Z.AI indisponível.";
             }
         }
         if(e instanceof OpenRouterClient.Failure) {

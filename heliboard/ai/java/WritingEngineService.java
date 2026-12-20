@@ -12,6 +12,7 @@ public final class WritingEngineService extends Service {
     private volatile GroqClient online;
     private volatile OpenRouterClient router;
     private volatile NvidiaClient nvidia;
+    private volatile ZaiClient zai;
     private volatile GeminiClient gemini;
     private volatile OfflineEngine offline;
     private final Messenger messenger=new Messenger(new Handler(Looper.getMainLooper()) {
@@ -49,12 +50,14 @@ public final class WritingEngineService extends Service {
                     boolean key=SecretStore.hasGeminiKey(WritingEngineService.this)||
                         SecretStore.hasOpenRouterKey(WritingEngineService.this)||
                         SecretStore.hasNvidiaKey(WritingEngineService.this)||
+                        SecretStore.hasZaiKey(WritingEngineService.this)||
                         SecretStore.hasKey(WritingEngineService.this);
                     final java.util.concurrent.atomic.AtomicReference<String> geminiIssue=
                         new java.util.concurrent.atomic.AtomicReference<>("");
                     final java.util.concurrent.atomic.AtomicReference<String> routerIssue=new java.util.concurrent.atomic.AtomicReference<>("");
                     final java.util.concurrent.atomic.AtomicReference<String> groqIssue=new java.util.concurrent.atomic.AtomicReference<>("");
                     final java.util.concurrent.atomic.AtomicReference<String> nvidiaIssue=new java.util.concurrent.atomic.AtomicReference<>("");
+                    final java.util.concurrent.atomic.AtomicReference<String> zaiIssue=new java.util.concurrent.atomic.AtomicReference<>("");
                     offline=new OfflineEngine(WritingEngineService.this,()->cancelled);
                     InferenceRouter.Backend remote=(p,n,partial)-> {
                         // Measured on the Nothing Phone (1): Groq is fastest;
@@ -73,9 +76,10 @@ public final class WritingEngineService extends Service {
                                 groqIssue.set(error instanceof GroqClient.Failure?
                                     "HTTP "+((GroqClient.Failure)error).status:"falha de conexão");
                                 if(!SecretStore.hasNvidiaKey(WritingEngineService.this)&&
+                                    !SecretStore.hasZaiKey(WritingEngineService.this)&&
                                     !SecretStore.hasOpenRouterKey(WritingEngineService.this)&&
                                     !SecretStore.hasGeminiKey(WritingEngineService.this))throw error;
-                                send(receiver,4,"Groq não concluiu. Tentando NVIDIA/OpenRouter…",null);
+                                send(receiver,4,"Groq não concluiu. Tentando NVIDIA/Z.AI/OpenRouter…",null);
                             }
                             finally {online=null;}
                         }
@@ -89,11 +93,28 @@ public final class WritingEngineService extends Service {
                             catch(Exception error) {
                                 InferenceRouter.check(()->cancelled);
                                 nvidiaIssue.set(NvidiaClient.diagnostic(error));
-                                if(!SecretStore.hasOpenRouterKey(WritingEngineService.this)&&
+                                if(!SecretStore.hasZaiKey(WritingEngineService.this)&&
+                                    !SecretStore.hasOpenRouterKey(WritingEngineService.this)&&
                                     !SecretStore.hasGeminiKey(WritingEngineService.this))throw error;
-                                send(receiver,4,"NVIDIA falhou ("+nvidiaIssue.get()+"). Tentando reserva online…",null);
+                                send(receiver,4,"NVIDIA falhou ("+nvidiaIssue.get()+"). Tentando Z.AI/reserva online…",null);
                             }
                             finally {nvidia=null;}
+                        }
+                        if(SecretStore.hasZaiKey(WritingEngineService.this)) {
+                            try {
+                                String secret=SecretStore.readZai(WritingEngineService.this);
+                                send(receiver,4,"Processando com Z.AI · "+ZaiClient.MODEL+"…",null);
+                                zai=new ZaiClient(secret,()->cancelled);
+                                return zai.generate(p,n,partial);
+                            }
+                            catch(Exception error) {
+                                InferenceRouter.check(()->cancelled);
+                                zaiIssue.set(ZaiClient.diagnostic(error));
+                                if(!SecretStore.hasOpenRouterKey(WritingEngineService.this)&&
+                                    !SecretStore.hasGeminiKey(WritingEngineService.this))throw error;
+                                send(receiver,4,"Z.AI falhou ("+zaiIssue.get()+"). Tentando OpenRouter/Gemini…",null);
+                            }
+                            finally {zai=null;}
                         }
                         if(SecretStore.hasOpenRouterKey(WritingEngineService.this)) {
                             try {
@@ -112,7 +133,7 @@ public final class WritingEngineService extends Service {
                             finally {router=null;}
                         }
                         if(!SecretStore.hasGeminiKey(WritingEngineService.this))
-                            throw new IllegalStateException("Cadastre Groq, NVIDIA, OpenRouter ou Gemini.");
+                            throw new IllegalStateException("Cadastre Groq, NVIDIA, Z.AI, OpenRouter ou Gemini.");
                         final String secret=SecretStore.readGemini(WritingEngineService.this);
                         try {
                             return GeminiCascade.run(
@@ -132,6 +153,8 @@ public final class WritingEngineService extends Service {
                         notes.append("\nGroq: ").append(groqIssue.get());
                     if(!nvidiaIssue.get().isEmpty()&&!result.backend.startsWith("NVIDIA"))
                         notes.append("\nNVIDIA: ").append(nvidiaIssue.get());
+                    if(!zaiIssue.get().isEmpty()&&!result.backend.startsWith("Z.AI"))
+                        notes.append("\nZ.AI: ").append(zaiIssue.get());
                     if(!routerIssue.get().isEmpty()&&!result.backend.startsWith("OpenRouter"))
                         notes.append("\nOpenRouter: ").append(routerIssue.get());
                     if(!geminiIssue.get().isEmpty()&&!result.backend.startsWith("Gemini"))
@@ -161,6 +184,7 @@ public final class WritingEngineService extends Service {
                     online=null;
                     router=null;
                     nvidia=null;
+                    zai=null;
                     gemini=null;
                     offline=null;
                     busy=false;
@@ -171,6 +195,7 @@ public final class WritingEngineService extends Service {
     private static String safe(Exception e) {
         if(e instanceof GroqClient.Failure||e instanceof GeminiClient.Failure||
             e instanceof OpenRouterClient.Failure||e instanceof NvidiaClient.Failure||
+            e instanceof ZaiClient.Failure||
             e instanceof IllegalStateException)return e.getMessage();
         return "Não foi possível concluir a tarefa. Confira as configurações e tente novamente.";
     }
@@ -187,6 +212,8 @@ public final class WritingEngineService extends Service {
         if(r!=null)r.cancel();
         NvidiaClient nv=nvidia;
         if(nv!=null)nv.cancel();
+        ZaiClient z=zai;
+        if(z!=null)z.cancel();
         GeminiClient g=gemini;
         if(g!=null)g.cancel();
         OfflineEngine b=offline;
