@@ -63,30 +63,30 @@ jobs:
           python3 heliboard/prepare.py heli-source
           mkdir -p candidate
           tar --exclude=.git --exclude=build --exclude=.gradle --exclude=ai-build --exclude='*.gguf' -czf candidate/teclado-br-heli-0.9.2-beta.28-fontes.tar.gz -C heli-source .
-      - name: Reutilizar motor offline idêntico da beta.15 verificada
+      - name: Recompilar motor offline (engine.cpp alterado na beta.28)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           python3 - <<'PYTHON'
-          import json,subprocess
+          import subprocess
           from pathlib import Path
-          delta=json.loads(subprocess.check_output(['gh','api','repos/helbermoura2/teclado-br-publico/compare/2684bd2fcd3d1ae10e990d19832b09d03d89b6c2...'+__import__('os').environ['GITHUB_SHA']]))
-          assert len(delta['files'])<300
-          assert not any(f['filename'].startswith('heliboard/ai/native/') or f['filename']=='heliboard/ai/build-native.sh' for f in delta['files'])
-          assert json.loads(Path('heliboard/upstream.json').read_text())['ai_runtime']['commit']=='0ec4027a2a0183de87c007069adddc06e665f7de'
+          subprocess.run(['sudo','apt-get','update'],check=True)
+          subprocess.run(['sudo','apt-get','install','-y','cmake','ninja-build','ccache'],check=True)
+          subprocess.run(['bash','heliboard/ai/build-native.sh','heli-source'],check=True)
+          assert Path('heli-source/app/src/main/jniLibs/arm64-v8a/libtecladoai.so').stat().st_size>0
           PYTHON
-          mkdir -p previous
-          curl --fail --silent --show-error --location --output previous/teclado-br-heli-0.9.2-beta.15.apk 'https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.15/teclado-br-heli-0.9.2-beta.15.apk' 
-          echo '1a1327b07e816131b602e0042e536288c480ae2157d377b1293466c9c8d6e6cb  previous/teclado-br-heli-0.9.2-beta.15.apk' | sha256sum -c -
+          true # sem reutilizar APK da beta.15
+          true
+          true
           python3 - <<'PYTHON'
           import zipfile
           from pathlib import Path
-          with zipfile.ZipFile('previous/teclado-br-heli-0.9.2-beta.15.apk') as apk:
-              for abi in ('arm64-v8a','x86_64'):
-                  p=Path('heli-source/app/src/main/jniLibs')/abi/'libtecladoai.so'
-                  p.parent.mkdir(parents=True,exist_ok=True)
-                  p.write_bytes(apk.read('lib/'+abi+'/libtecladoai.so'))
+          assert Path('heli-source/app/src/main/jniLibs/x86_64/libtecladoai.so').stat().st_size>0
+              # libs recompiladas verificadas
+                  # sem extrair lib antiga
+                  # ok
+                  # ok
           PYTHON
 
       - name: Compilar ditado offline (whisper.cpp)
