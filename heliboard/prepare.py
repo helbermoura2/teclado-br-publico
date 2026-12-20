@@ -11,7 +11,7 @@ here = Path(__file__).resolve().parent
 root = Path(sys.argv[1]).resolve()
 lock = json.loads((here / 'upstream.json').read_text())
 from patches import PatchContext
-from patches import suggestions, typing, assistant, visual, toolbar, translation, dictation, shortcuts
+from patches import suggestions, typing, assistant, visual, toolbar, translation, dictation, shortcuts, clipboard
 context = PatchContext(root, here)
 replace = context.replace
 if (root/'.git').exists():
@@ -21,9 +21,9 @@ if (root/'.git').exists():
         raise RuntimeError('Prepare requires the pinned upstream commit from upstream.json')
 
 replace('app/build.gradle.kts', 'applicationId = "helium314.keyboard"', 'applicationId = "br.com.tecladobr.heli"')
-replace('app/build.gradle.kts', 'versionCode = 3603', 'versionCode = 9029')
+replace('app/build.gradle.kts', 'versionCode = 3603', 'versionCode = 9030')
 replace('app/build.gradle.kts', 'android {', 'android {\n    signingConfigs.getByName("debug") {\n        storeFile = File(System.getenv("HOME") ?: System.getProperty("user.home"), ".android/debug.keystore")\n        storePassword = "android"\n        keyAlias = "androiddebugkey"\n        keyPassword = "android"\n    }')
-replace('app/build.gradle.kts', 'versionName = "3.6"', 'versionName = "0.9.2-beta.28-hbx"')
+replace('app/build.gradle.kts', 'versionName = "3.6"', 'versionName = "0.9.2-beta.29-hbx"')
 # Robolectric 4.14.1 uses its own MavenArtifactFetcher at unit-test runtime,
 # independent of Gradle's repositories. repo1.maven.org can intermittently
 # reject Android SDK jars, causing many unrelated JVM tests to fail together.
@@ -118,7 +118,7 @@ manifest.write_text('''<manifest xmlns:android="http://schemas.android.com/apk/r
 shutil.copyfile(here/'README.md', root/'TECLADO-BR.md')
 shutil.copyfile(here/'upstream.json', root/'TECLADO-BR-UPSTREAM.json')
 
-for module in (suggestions, typing, assistant, visual, toolbar, translation, dictation, shortcuts):
+for module in (suggestions, typing, assistant, visual, toolbar, translation, dictation, shortcuts, clipboard):
     module.apply(context)
 # Native/JVM assertions for the new writing actions ship with the prepared source.
 ai_tests = root/'app/src/test/java/helium314/keyboard/latin/ai'
@@ -138,6 +138,7 @@ latin_tests = root/'app/src/test/java/helium314/keyboard/latin'
 latin_tests.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(here/'tests/NeighborCorrectionsTest.java', latin_tests/'NeighborCorrectionsTest.java')
 shutil.copyfile(here/'tests/EmojiSuggestionsTest.java', latin_tests/'EmojiSuggestionsTest.java')
+shutil.copyfile(here/'tests/ClipboardPolicyTest.java', latin_tests/'ClipboardPolicyTest.java')
 context.report(lock)
 shutil.copytree(here, root/'teclado-br-overlay', dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
 print('Prepared', lock['trial_version'], 'from', lock['commit'])

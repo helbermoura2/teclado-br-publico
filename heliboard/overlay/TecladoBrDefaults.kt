@@ -188,6 +188,16 @@ fun configureTecladoBr(context: Context) {
             .putBoolean("teclado_br_one_handed_v1", true).commit()
     }
 
+    // Beta.29: clipboard history expires after 12 hours (pinned items
+    // stay). Set once, replacing the old 10-minute/unlimited values;
+    // the retention slider can still change it afterwards (max = no
+    // limit). The copied-text suggestion now shows once per copy/field.
+    if (!prefs.getBoolean("teclado_br_clipboard_12h_v1", false)) {
+        prefs.edit()
+            .putInt(Settings.PREF_CLIPBOARD_HISTORY_RETENTION_TIME, 720)
+            .putBoolean("teclado_br_clipboard_12h_v1", true).commit()
+    }
+
     // Apply the requested sentence-aware compact bar once. The existing
     // function saves the former toolbar configuration for the settings toggle.
     if (!prefs.getBoolean("teclado_br_sentence_toolbar_v1", false)) {
