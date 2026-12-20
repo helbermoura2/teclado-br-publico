@@ -45,8 +45,8 @@ public final class PromptBuilder {
                 command="Organize os dados em tabela de texto simples, sem acrescentar informações.";
                 break;
             default:
-                command="Faça a revisão COMPLETA de ortografia, gramática, pontuação e acentuação do português brasileiro. "+
-                    "Corrija absolutamente TUDO, sem exceção e sem deixar nenhum erro para trás, "+
+                command="Faça a revisão COMPLETA de ortografia e gramática, pontuação e acentuação do português brasileiro. "+
+                    "Corrija absolutamente TUDO, sem exceção e sem deixar erro para trás, "+
                     "percorrendo o texto inteiro por este checklist exaustivo, item a item: "+
                     "(1) ortografia de todas as palavras, incluindo troca de letra vizinha, "+
                     "letra faltando ou sobrando e dígito no meio de palavra; "+
