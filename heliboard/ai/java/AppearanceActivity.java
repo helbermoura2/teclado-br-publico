@@ -101,7 +101,7 @@ public final class AppearanceActivity extends Activity {
         compactToolbar.setChecked(prefs.getBoolean("teclado_br_compact_toolbar_active",false));
         compactToolbar.setEnabled(oneUi.isChecked());
         root.addView(compactToolbar);
-        label("A barra compacta mostra IA, prancheta, emoji, tradução e ajustes. Toque na prancheta para abrir o histórico; segure para abrir TODOS os comandos de edição e movimento do cursor, com rolagem horizontal e botão Voltar. A seta à esquerda abre e recolhe os atalhos. Segure a barra de espaço para trocar de idioma. Selecionar texto também oferece ações contextuais. Seu histórico e suas preferências são preservados.",13);
+        label("A barra compacta mostra IA, prancheta, emoji, tradução e ajustes. Toque na prancheta para abrir o histórico; segure para abrir TODOS os comandos de edição e movimento do cursor, com rolagem horizontal e botão Voltar. No fim dessa lista fica o modo de uma mão: com ele ligado, os botões laterais trocam de lado e ajustam a largura. A seta à esquerda abre e recolhe os atalhos. Segure a barra de espaço para trocar de idioma. Selecionar texto também oferece ações contextuais. Seu histórico e suas preferências são preservados.",13);
         themePreview=new LinearLayout(this);
         themePreview.setOrientation(LinearLayout.HORIZONTAL);
         root.addView(themePreview,new LinearLayout.LayoutParams(-1,dp(64)));
