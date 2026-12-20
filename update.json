@@ -2,12 +2,12 @@
   "schema": "teclado-br-updates-v1",
   "enabled": true,
   "packageName": "br.com.tecladobr.heli.debug",
-  "versionCode": 9025,
-  "versionName": "0.9.2-beta.24-hbx",
-  "sha256": "a8eb1a19eb3a1b1fdc28f295add60cdc93606ece9fc312e229890c7413a4cd7f",
+  "versionCode": 9029,
+  "versionName": "0.9.2-beta.28-hbx",
+  "sha256": "e27843381e15f471b7eb0641945a5f7e1919eea875829d7173791fe312fcdd96",
   "signerSha256": "7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d",
-  "sizeBytes": 29168751,
-  "apkUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.24/teclado-br-heli-0.9.2-beta.24.apk",
-  "releaseUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/tag/heli-0.9.2-beta.24",
-  "notes": "HBX Keyboard beta.24: atalhos de texto estilo Samsung: cadastre uma palavrinha e uma frase; ao digitar a palavrinha e espaço/pontuação, vira a frase inteira. Ditado por voz offline com whisper.cpp preservado. Instala por cima da beta.23."
+  "sizeBytes": 29178323,
+  "apkUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.28/teclado-br-heli-0.9.2-beta.28.apk",
+  "releaseUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/tag/heli-0.9.2-beta.28",
+  "notes": "HBX Keyboard beta.28: correção ortográfica e gramatical completa (regras do português, acentos, pontuação, maiúsculas, contrações, digitação por voz e revisão com IA). Cursor na barra de espaço, sugestão de emoji, atalhos de texto e ditado por voz offline preservados. Instala por cima da beta.27."
 }
