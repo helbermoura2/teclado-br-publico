@@ -36,11 +36,37 @@ public final class PromptBuilderOneUiTest {
         assertTrue(p.contains("Você vem amanhã?"));
     }
 
+    @Test public void proofreadingIsCompleteAndNeverReinterpretsTheSubject() {
+        // Regressão 20/12/2026: o teclado só pôs aspas nos títulos e ainda
+        // trocou "está" por "estão", relendo "Acordo" (eu acordo) como
+        // substantivo de sujeito composto. O padrão é a revisão completa:
+        // dois-pontos, aspas na citação inteira, ponto separando frases,
+        // maiúscula depois do ponto e "matriarca" em minúscula.
+        String frase="Acordo e a Matriarca está cantando Jingle Bells, Jingle Bells, "+
+            "acabou o papel, não faz mal, não faz mal, limpa com jornal.";
+        String p=PromptBuilder.build("Ortografia e gramática","","",frase);
+        assertTrue(p.contains("revisão COMPLETA de ortografia e gramática"));
+        assertTrue(p.contains("sem deixar erro para trás"));
+        assertTrue(p.contains("ponto final separando frases"));
+        assertTrue(p.contains("maiúscula no início de cada frase nova"));
+        assertTrue(p.contains("substantivo comum vai em minúscula"));
+        assertTrue(p.contains("dois-pontos antes do trecho citado"));
+        assertTrue(p.contains("aspas envolvendo o trecho citado INTEIRO"));
+        assertTrue(p.contains("Preserve a pessoa, o número e o tempo de cada verbo"));
+        assertTrue(p.contains("nunca reinterprete quem é o sujeito"));
+        assertTrue(p.contains("só ajuste concordância quando o erro for inequívoco"));
+        assertTrue(p.contains("Saída correta: 'Acordo e a matriarca está cantando: "+
+            "\"Jingle Bells, Jingle Bells, acabou o papel. Não faz mal, não faz mal, "+
+            "limpa com jornal.\"'"));
+        assertTrue(p.contains("fica 'está', nunca 'estão'"));
+        assertTrue(p.contains("<texto_para_editar>\n"+frase+"\n</texto_para_editar>"));
+    }
+
     @Test public void originalProofreadingRemainsAvailable() {
         String p=PromptBuilder.build("Ortografia e gramática","","","nós vai");
-        assertTrue(p.contains("Corrija somente ortografia, pontuação e gramática"));
+        assertTrue(p.contains("revisão COMPLETA de ortografia e gramática"));
         assertTrue(p.contains("nós vai"));
-        assertTrue(p.contains("Preserve rigorosamente o sentido, nomes próprios, números, datas"));
+        assertTrue(p.contains("preserve rigorosamente o sentido, nomes próprios, números, datas"));
         assertTrue(p.contains("Se não houver erro, devolva exatamente o texto original."));
     }
 }
