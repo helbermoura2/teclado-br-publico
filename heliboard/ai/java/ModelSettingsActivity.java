@@ -15,9 +15,9 @@ public final class ModelSettingsActivity extends Activity {
     private volatile boolean cancelled;
     private boolean busy,measuring,bound,offlineAttempt;
     private LinearLayout root;
-    private TextView description,status,keyState,routerKeyState,nvidiaKeyState,geminiKeyState,geminiTestState,metrics;
-    private Button activateOffline,add,remove,cancel,save,geminiSave,groqSave,routerSave,routerModelSave,routerTest,nvidiaSave,nvidiaTest,geminiTest,geminiProbe,geminiModelSave,measure,cancelMeasure;
-    private EditText key,routerKey,nvidiaKey,geminiKey;
+    private TextView description,status,keyState,routerKeyState,nvidiaKeyState,zaiKeyState,geminiKeyState,geminiTestState,metrics;
+    private Button activateOffline,add,remove,cancel,save,geminiSave,groqSave,routerSave,routerModelSave,routerTest,nvidiaSave,nvidiaTest,zaiSave,zaiTest,geminiTest,geminiProbe,geminiModelSave,measure,cancelMeasure;
+    private EditText key,routerKey,nvidiaKey,zaiKey,geminiKey;
     private Spinner geminiModelSelector,routerModelSelector,offlineSelector;
     private RadioGroup modes;
     private Messenger engine;
@@ -55,10 +55,10 @@ public final class ModelSettingsActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
         label("Assistente · configurações",24);
-        label("Somente tarefas iniciadas por você enviam texto à IA. Ordem online fixa: Groq → NVIDIA/OpenRouter → Gemini por último. No modo Automático, o Gemma local é o último recurso. Digitação comum nunca envia texto.",14);
+        label("Somente tarefas iniciadas por você enviam texto à IA. Ordem online fixa: Groq → NVIDIA → Z.AI → OpenRouter → Gemini por último. No modo Automático, o Gemma local é o último recurso. Digitação comum nunca envia texto.",14);
         modes=new RadioGroup(this);
         String[] names= {
-            "Offline · somente no aparelho","Automático · Groq → NVIDIA/OpenRouter → Gemini → aparelho","Online · Groq → NVIDIA/OpenRouter → Gemini"
+            "Offline · somente no aparelho","Automático · Groq → NVIDIA → Z.AI → OpenRouter → Gemini → aparelho","Online · Groq → NVIDIA → Z.AI → OpenRouter → Gemini"
         };
         String[] values= {
             AiPreferences.OFFLINE,AiPreferences.AUTO,AiPreferences.ONLINE
@@ -173,7 +173,7 @@ public final class ModelSettingsActivity extends Activity {
             status.setText("OpenRouter removido. Chave Gemini, Groq e GGUF preservados.");
         });
         label("Groq · primeira IA online",20);
-        label("Groq é tentada primeiro: foi a mais rápida nas medições no Nothing Phone (1). Se ela falhar, entram NVIDIA/OpenRouter e, por último, Gemini. Serviços online podem ter cotas e custos.",14);
+        label("Groq é tentada primeiro: foi a mais rápida nas medições no Nothing Phone (1). Se ela falhar, entram NVIDIA, Z.AI e OpenRouter e, por último, Gemini. Serviços online podem ter cotas e custos.",14);
         keyState=label(SecretStore.hasKey(this)?"Chave Groq protegida já cadastrada.":"Nenhuma chave Groq cadastrada.",14);
         keyState.setContentDescription("ai_key_state");
         key=new EditText(this);
@@ -221,6 +221,33 @@ public final class ModelSettingsActivity extends Activity {
             nvidiaKeyState.setText("Chave NVIDIA removida.");
             ensureUsableMode();
             status.setText("Chave NVIDIA removida. As outras chaves e o GGUF foram preservados.");
+        });
+        label("Z.AI · reserva online",20);
+        label("Modelo GLM-4.7-Flash gratuito, travado neste modelo para nunca cair em modelo pago da mesma chave. Crie a chave em z.ai; ela fica cifrada no aparelho. O envio só ocorre quando você aciona a IA.",14);
+        zaiKeyState=label(SecretStore.hasZaiKey(this)?
+            "Chave Z.AI protegida já cadastrada.":
+            "Nenhuma chave Z.AI cadastrada.",14);
+        zaiKeyState.setContentDescription("ai_zai_key_state");
+        zaiKey=new EditText(this);
+        zaiKey.setSingleLine(true);
+        zaiKey.setTextColor(Color.WHITE);
+        zaiKey.setHintTextColor(Color.LTGRAY);
+        zaiKey.setHint("Cole sua chave da Z.AI");
+        zaiKey.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        zaiKey.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        zaiKey.setContentDescription("ai_zai_key");
+        root.addView(zaiKey);
+        zaiSave=button("Salvar chave Z.AI","ai_save_zai_key",this::saveZaiKey);
+        zaiTest=button("Testar conexão Z.AI","ai_test_zai",this::testZai);
+        button("Criar minha chave Z.AI",null,
+            ()->open("https://z.ai/"));
+        button("Remover só a chave Z.AI","ai_remove_zai_key",()-> {
+            stopMeasurement();
+            SecretStore.removeZai(this);
+            zaiKey.setText("");
+            zaiKeyState.setText("Chave Z.AI removida.");
+            ensureUsableMode();
+            status.setText("Chave Z.AI removida. As outras chaves e o GGUF foram preservados.");
         });
         label("IA offline · comparar 3 modelos GGUF",20);
         label("O Gemma atual é preservado na posição 1. Importe Qwen na posição 2 e Gemma E4B na posição 3. Cada modelo pode ser ativado ou removido separadamente. A memória disponível e o espaço livre podem limitar a execução.",14);
@@ -324,7 +351,7 @@ public final class ModelSettingsActivity extends Activity {
     private void ensureUsableMode() {
         if(AiPreferences.ONLINE.equals(AiPreferences.mode(this))&&
             !SecretStore.hasGeminiKey(this)&&!SecretStore.hasOpenRouterKey(this)&&
-            !SecretStore.hasNvidiaKey(this)&&!SecretStore.hasKey(this)) {
+            !SecretStore.hasNvidiaKey(this)&&!SecretStore.hasZaiKey(this)&&!SecretStore.hasKey(this)) {
             AiPreferences.mode(this,AiPreferences.OFFLINE);
             for(int i=0;i<modes.getChildCount();i++) {
                 RadioButton r=(RadioButton)modes.getChildAt(i);
@@ -339,8 +366,8 @@ public final class ModelSettingsActivity extends Activity {
         String selected=(String)modes.findViewById(checked).getTag();
         if(AiPreferences.ONLINE.equals(selected)&&
             !SecretStore.hasGeminiKey(this)&&!SecretStore.hasOpenRouterKey(this)&&
-            !SecretStore.hasNvidiaKey(this)&&!SecretStore.hasKey(this)) {
-            status.setText("Cadastre e salve sua chave Groq, NVIDIA, OpenRouter ou Gemini.");
+            !SecretStore.hasNvidiaKey(this)&&!SecretStore.hasZaiKey(this)&&!SecretStore.hasKey(this)) {
+            status.setText("Cadastre e salve sua chave Groq, NVIDIA, Z.AI, OpenRouter ou Gemini.");
             return;
         }
         save.setEnabled(false);
@@ -363,7 +390,7 @@ public final class ModelSettingsActivity extends Activity {
             GeminiClient.BACKUP_MODEL:GeminiClient.MODEL;
         if(AiPreferences.geminiModel(this,model))
             geminiTestState.setText("Modelo selecionado: "+model+
-                ". Esse ajuste vale apenas para testes. A revisão tenta Groq, NVIDIA/OpenRouter e Gemini por último.");
+                ". Esse ajuste vale apenas para testes. A revisão tenta Groq, NVIDIA, Z.AI, OpenRouter e Gemini por último.");
         else geminiTestState.setText("Não foi possível salvar o modelo Gemini.");
     }
     private void testGemini() {
@@ -658,6 +685,62 @@ public final class ModelSettingsActivity extends Activity {
             });
         });
     }
+    private void saveZaiKey() {
+        if(busy||measuring)return;
+        String secret=zaiKey.getText().toString().trim();
+        if(secret.isEmpty()) {
+            zaiKeyState.setText("Cole sua chave Z.AI antes de salvar.");
+            return;
+        }
+        zaiSave.setEnabled(false);
+        worker.execute(()-> {
+            boolean success=false;
+            try {
+                SecretStore.saveZai(this,secret);
+                success=secret.equals(SecretStore.readZai(this));
+            }catch(Exception ignored){}
+            final boolean stored=success;
+            runOnUiThread(()-> {
+                if(isDestroyed())return;
+                zaiKey.setText("");
+                zaiKeyState.setText(stored?
+                    "Chave Z.AI salva e protegida no aparelho.":
+                    "Não foi possível salvar a chave Z.AI.");
+                if(stored)status.setText("Z.AI pronta como reserva online.");
+                zaiSave.setEnabled(true);
+            });
+        });
+    }
+    private void testZai() {
+        if(busy||measuring||!zaiTest.isEnabled())return;
+        if(!SecretStore.hasZaiKey(this)) {
+            status.setText("Salve a chave Z.AI antes de testar.");
+            return;
+        }
+        zaiTest.setEnabled(false);
+        status.setText("Testando Z.AI com frase fictícia…");
+        worker.execute(()-> {
+            String output;
+            try {
+                String secret=SecretStore.readZai(this);
+                InferenceResult response=new ZaiClient(secret,
+                    ()->Thread.currentThread().isInterrupted())
+                    .generate("Corrija apenas: Eu nao sei.",80,s->{});
+                output="Z.AI respondeu: "+response.backend+
+                    ". Teste fictício concluído sem acionar as outras IAs.";
+            }
+            catch(Exception e) {
+                output="Z.AI não concluiu: "+ZaiClient.diagnostic(e)+
+                    ". Nenhuma chave ou texto pessoal foi exibido.";
+            }
+            final String info=output;
+            runOnUiThread(()-> {
+                if(isDestroyed())return;
+                status.setText(info);
+                zaiTest.setEnabled(!busy&&!measuring);
+            });
+        });
+    }
     private void open(String url) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
@@ -681,6 +764,8 @@ public final class ModelSettingsActivity extends Activity {
         routerTest.setEnabled(!busy&&!measuring);
         nvidiaSave.setEnabled(!busy&&!measuring);
         nvidiaTest.setEnabled(!busy&&!measuring);
+        zaiSave.setEnabled(!busy&&!measuring);
+        zaiTest.setEnabled(!busy&&!measuring);
         routerModelSave.setEnabled(!busy&&!measuring);
         routerModelSelector.setEnabled(!busy&&!measuring);
         geminiTest.setEnabled(!busy&&!measuring);

@@ -39,8 +39,8 @@ public final class AiPreferences {
     }
     public static String label(Context c) {
         switch(mode(c)) {
-            case AUTO:return "Automático · Groq → NVIDIA/OpenRouter → Gemini → aparelho";
-            case ONLINE:return "Online · Groq → NVIDIA/OpenRouter → Gemini";
+            case AUTO:return "Automático · Groq → NVIDIA → Z.AI → OpenRouter → Gemini → aparelho";
+            case ONLINE:return "Online · Groq → NVIDIA → Z.AI → OpenRouter → Gemini";
             default:return "Offline · aparelho";
         }
     }
@@ -54,7 +54,7 @@ public final class AiPreferences {
     public static boolean canStart(Context c) {
         String mode=mode(c);
         boolean onlineKey=SecretStore.hasGeminiKey(c)||SecretStore.hasOpenRouterKey(c)||
-            SecretStore.hasNvidiaKey(c)||SecretStore.hasKey(c);
+            SecretStore.hasNvidiaKey(c)||SecretStore.hasZaiKey(c)||SecretStore.hasKey(c);
         if(ONLINE.equals(mode))return onlineKey;
         return AUTO.equals(mode)&&onlineKey||ModelStore.model(c).isFile();
     }

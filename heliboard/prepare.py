@@ -21,9 +21,9 @@ if (root/'.git').exists():
         raise RuntimeError('Prepare requires the pinned upstream commit from upstream.json')
 
 replace('app/build.gradle.kts', 'applicationId = "helium314.keyboard"', 'applicationId = "br.com.tecladobr.heli"')
-replace('app/build.gradle.kts', 'versionCode = 3603', 'versionCode = 9027')
+replace('app/build.gradle.kts', 'versionCode = 3603', 'versionCode = 9028')
 replace('app/build.gradle.kts', 'android {', 'android {\n    signingConfigs.getByName("debug") {\n        storeFile = File(System.getenv("HOME") ?: System.getProperty("user.home"), ".android/debug.keystore")\n        storePassword = "android"\n        keyAlias = "androiddebugkey"\n        keyPassword = "android"\n    }')
-replace('app/build.gradle.kts', 'versionName = "3.6"', 'versionName = "0.9.2-beta.26-hbx"')
+replace('app/build.gradle.kts', 'versionName = "3.6"', 'versionName = "0.9.2-beta.27-hbx"')
 # Robolectric 4.14.1 uses its own MavenArtifactFetcher at unit-test runtime,
 # independent of Gradle's repositories. repo1.maven.org can intermittently
 # reject Android SDK jars, causing many unrelated JVM tests to fail together.
@@ -130,6 +130,7 @@ shutil.copyfile(here/'tests/GeminiCascadeTest.java', ai_tests/'GeminiCascadeTest
 shutil.copyfile(here/'tests/GeminiShortRequestTest.java', ai_tests/'GeminiShortRequestTest.java')
 shutil.copyfile(here/'tests/OpenRouterPolicyTest.java', ai_tests/'OpenRouterPolicyTest.java')
 shutil.copyfile(here/'tests/NvidiaPolicyTest.java', ai_tests/'NvidiaPolicyTest.java')
+shutil.copyfile(here/'tests/ZaiPolicyTest.java', ai_tests/'ZaiPolicyTest.java')
 shutil.copyfile(here/'tests/OfflineSlotsPolicyTest.java', ai_tests/'OfflineSlotsPolicyTest.java')
 shutil.copyfile(here/'tests/DictationTextTest.java', ai_tests/'DictationTextTest.java')
 shutil.copyfile(here/'tests/TextShortcutsTest.java', ai_tests/'TextShortcutsTest.java')
