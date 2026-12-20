@@ -2,12 +2,12 @@
   "schema": "teclado-br-updates-v1",
   "enabled": true,
   "packageName": "br.com.tecladobr.heli.debug",
-  "versionCode": 9029,
-  "versionName": "0.9.2-beta.28-hbx",
-  "sha256": "e27843381e15f471b7eb0641945a5f7e1919eea875829d7173791fe312fcdd96",
+  "versionCode": 9030,
+  "versionName": "0.9.2-beta.29-hbx",
+  "sha256": "c7080a62644276f473989a3e60a364941a71e478f7f654438fe800b39b8a99bf",
   "signerSha256": "7b4e596934c9dabc00bdd90a0da706b063ea088ace83603ad0e2905d3f64ce0d",
-  "sizeBytes": 29178323,
-  "apkUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.28/teclado-br-heli-0.9.2-beta.28.apk",
-  "releaseUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/tag/heli-0.9.2-beta.28",
-  "notes": "HBX Keyboard beta.28: correção ortográfica e gramatical completa (regras do português, acentos, pontuação, maiúsculas, contrações, digitação por voz e revisão com IA). Cursor na barra de espaço, sugestão de emoji, atalhos de texto e ditado por voz offline preservados. Instala por cima da beta.27."
+  "sizeBytes": 29179079,
+  "apkUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/download/heli-0.9.2-beta.29/teclado-br-heli-0.9.2-beta.29.apk",
+  "releaseUrl": "https://github.com/helbermoura2/teclado-br-publico/releases/tag/heli-0.9.2-beta.29",
+  "notes": "HBX Keyboard beta.29: prancheta aparece uma vez por cópia e por campo, com expiração de 12 horas (itens fixados não expiram). Correção ortográfica, cursor na barra de espaço, sugestão de emoji, atalhos de texto e ditado por voz offline preservados. Instala por cima da beta.28."
 }
