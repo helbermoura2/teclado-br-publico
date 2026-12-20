@@ -279,3 +279,31 @@ def apply(context):
     text = text.replace(old,
         '        if (true) { // HBX: always recalculate for the word under the cursor, never reuse stale spans.')
     input_logic.write_text(text)
+
+    # Portuguese emoji suggestion (beta.25): typing a related word offers
+    # the emoji in the strip, after the best correction. Inserted at
+    # container index 1 (final list index 2, third slot) with a plain
+    # KIND_CORRECTION and no auto-correction flag, so space behaviour,
+    # learning and the centre-best layout are untouched. Gated on the
+    # user's suggest-emojis setting and on correction being enabled, so
+    # password/code fields never see it.
+    shutil.copyfile(here/'overlay/EmojiSuggestions.java',
+        root/'app/src/main/java/helium314/keyboard/latin/EmojiSuggestions.java')
+    suggest = root/'app/src/main/java/helium314/keyboard/latin/Suggest.kt'
+    text = suggest.read_text()
+    old = '        val (allowsToBeAutoCorrected, hasAutoCorrection) = shouldBeAutoCorrected('
+    assert text.count(old) == 1
+    emoji_block = '''        if (isCorrectionEnabled && Settings.getValues().mSuggestEmojis) {
+            val emoji = EmojiSuggestions.forWord(capitalizedTypedWord)
+            if (emoji != null && suggestionsContainer.none { it.mWord == emoji }) {
+                val at = minOf(1, suggestionsContainer.size)
+                suggestionsContainer.add(at, SuggestedWordInfo(emoji, "", 800000,
+                    SuggestedWordInfo.KIND_CORRECTION,
+                    Dictionary.DICTIONARY_USER_TYPED,
+                    SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE))
+            }
+        }
+
+'''
+    text = text.replace(old, emoji_block + old)
+    suggest.write_text(text)

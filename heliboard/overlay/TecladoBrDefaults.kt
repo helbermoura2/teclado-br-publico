@@ -163,6 +163,18 @@ fun configureTecladoBr(context: Context) {
         editor.putBoolean("teclado_br_hint_legibility_v2", true).commit()
     }
 
+    // Beta.25: Samsung-style spacebar cursor. Horizontal swipe on the
+    // spacebar moves the cursor; language stays on the toolbar globe.
+    // Only set when the user never chose a horizontal swipe action.
+    if (!prefs.getBoolean("teclado_br_space_cursor_v1", false)) {
+        val editor = prefs.edit()
+        if (!prefs.contains(Settings.PREF_SPACE_HORIZONTAL_SWIPE)) {
+            editor.putString(Settings.PREF_SPACE_HORIZONTAL_SWIPE, "move_cursor")
+        }
+        editor.putBoolean(Settings.PREF_SUGGEST_EMOJIS, true)
+            .putBoolean("teclado_br_space_cursor_v1", true).commit()
+    }
+
     // Apply the requested sentence-aware compact bar once. The existing
     // function saves the former toolbar configuration for the settings toggle.
     if (!prefs.getBoolean("teclado_br_sentence_toolbar_v1", false)) {
