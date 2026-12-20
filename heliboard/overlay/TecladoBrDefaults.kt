@@ -175,6 +175,19 @@ fun configureTecladoBr(context: Context) {
             .putBoolean("teclado_br_space_cursor_v1", true).commit()
     }
 
+    // Beta.26: one-handed mode button in the toolbar overflow. The base
+    // already shrinks to left/right with side switch keys; it was simply
+    // not exposed in our compact bar. Floating mode is intentionally not
+    // faked here: the IME window, insets and panels assume full width.
+    if (!prefs.getBoolean("teclado_br_one_handed_v1", false)) {
+        val keys = prefs.getString(Settings.PREF_TOOLBAR_KEYS, Defaults.PREF_TOOLBAR_KEYS)!!
+            .split("|").filter { it.isNotBlank() && !it.startsWith("ONE_HANDED:") }
+        prefs.edit()
+            .putString(Settings.PREF_TOOLBAR_KEYS,
+                (listOf("ONE_HANDED:true") + keys).joinToString("|"))
+            .putBoolean("teclado_br_one_handed_v1", true).commit()
+    }
+
     // Apply the requested sentence-aware compact bar once. The existing
     // function saves the former toolbar configuration for the settings toggle.
     if (!prefs.getBoolean("teclado_br_sentence_toolbar_v1", false)) {
